@@ -101,6 +101,8 @@ function onOpen() {
     .addItem('日次集計を全件再計算', 'rebuildAllDaily')
     .addItem('既存記録を1.5法タグで再計算', 'recalcLogs')
     .addItem('ウェブアプリのURLを表示', 'showAppUrl')
+    .addItem('ほかの人に渡すコピーを作る', 'menuMakeCleanCopy')
+    .addItem('受け取った人の初期化（最初に1回）', 'menuResetForNewUser')
     .addToUi();
 }
 
@@ -547,6 +549,7 @@ function getInitData() {
 
   return {
     today: today,
+    profile: appProfile_(),
     exercises: exercises,
     parts: getParts_(),
     equipments: EQUIPMENTS,
@@ -763,6 +766,69 @@ function getMobileSetup() {
   return { ready: true, app: c.app, api: c.api, token: apiToken_(), sheetUrl: ss_().getUrl() };
 }
 
+/* ============================================================
+ * 利用者の設定（目的）。誰でも使えるようにするための切り替え
+ *   APP_PRESET  'owner'＝持ち主の個人プラン／'general'＝一般向け
+ *   APP_PURPOSE 'record'＝記録だけ／'build'＝体作り／'cut'＝減量（general のとき使う）
+ * ============================================================ */
+var APP_PROFILE_MEMO_ = null; // 1回の実行の中で読み直さない（RoadmapLib が何度も呼ぶため）
+function appProfile_() {
+  if (APP_PROFILE_MEMO_) return APP_PROFILE_MEMO_;
+  var pr = PropertiesService.getScriptProperties();
+  var preset = pr.getProperty('APP_PRESET');
+  if (preset !== 'owner' && preset !== 'general') {
+    // はじめての判定：個人プランで使ってきた形跡があれば持ち主、何も無ければ（新しいコピー）一般向け
+    preset = pr.getProperty('PLAN_START') || pr.getProperty('ROADMAP_DECISION') || pr.getProperty('BODY_GOAL_FAT') ? 'owner' : 'general';
+    pr.setProperty('APP_PRESET', preset);
+  }
+  var sex = pr.getProperty('PROFILE_SEX') || '';
+  if (sex === 'F') preset = 'general'; // 持ち主の個人プランは男性向けの数値なので、女性には使わない
+  var purpose = pr.getProperty('APP_PURPOSE') || '';
+  if (preset === 'general' && !/^(record|build|cut)$/.test(purpose)) purpose = 'record';
+  var age = typeof profileGet === 'function' ? profileGet().age : null;
+  if (age && age < 18 && purpose === 'cut') purpose = 'record';
+  APP_PROFILE_MEMO_ = { preset: preset, purpose: preset === 'general' ? purpose : '', sex: sex, age: age };
+  return APP_PROFILE_MEMO_;
+}
+
+/** 目的を選ぶ（'record'｜'build'｜'cut'） */
+function appPurposeSet(purpose) {
+  if (!/^(record|build|cut)$/.test(String(purpose))) throw new Error('目的は「記録だけ・体作り・減量」から選んでください');
+  var cur = appProfile_();
+  if (cur.preset !== 'general') throw new Error('この設定は個人プランで使っています');
+  if (purpose === 'cut' && cur.age && cur.age < 18) throw new Error('18歳未満の方は、減量モードを使えません');
+  var pr = PropertiesService.getScriptProperties();
+  if (purpose !== cur.purpose) {
+    // 前の目的の計画・食事の目標は引き継がない
+    ['PLAN_PHASE', 'PLAN_FLOOR_FAT', 'ROADMAP_DECISION', 'MEAL_GOAL_KCAL_NEXT'].forEach(function (k) { pr.deleteProperty(k); });
+  }
+  pr.setProperty('APP_PURPOSE', purpose);
+  APP_PROFILE_MEMO_ = null;
+  return appProfile_();
+}
+
+/** 持ち主の判定を手で直すとき（エディタから実行） */
+function useOwnerPlan() { PropertiesService.getScriptProperties().setProperty('APP_PRESET', 'owner'); APP_PROFILE_MEMO_ = null; return appProfile_(); }
+
+/**
+ * 受け取った人が、コピーしたスプレッドシートで最初に1回実行する。
+ * コピー元の設定（APIキー・合言葉・計画など）が残っていても、すべて消して新しい利用者として始める。
+ * 記録が1件でもあるシートでは動かない（持ち主が誤って実行しても消えないように）。
+ */
+function resetForNewUser() {
+  var lg = ss_().getSheetByName(SH.LOG);
+  if (lg && lg.getLastRow() > 1) throw new Error('記録があるため初期化しません（このスプレッドシートは使用中です）');
+  var pr = PropertiesService.getScriptProperties();
+  pr.deleteAllProperties();
+  ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  pr.setProperty('APP_PRESET', 'general');
+  pr.setProperty('APP_PURPOSE', 'record');
+  APP_PROFILE_MEMO_ = null;
+  setupSpreadsheet();
+  return '初期化しました。スクリプトのプロパティに GEMINI_API_KEY・APP_URL・API_URL を入れてからデプロイしてください。';
+}
+function menuResetForNewUser() { SpreadsheetApp.getUi().alert(resetForNewUser()); }
+
 function parseAt_(s) {
   if (!s) return null;
   try {
@@ -859,6 +925,7 @@ function doPost(e) {
       planAdvise: planAdvise,
       planApply: planApply,
       planAuto: typeof planAuto === 'function' ? planAuto : undefined,
+      appPurposeSet: appPurposeSet,
       roadmapSet: typeof roadmapSet === 'function' ? roadmapSet : undefined,
       counselGet: typeof counselGet === 'function' ? counselGet : undefined,
       counselSave: typeof counselSave === 'function' ? counselSave : undefined,

@@ -120,6 +120,45 @@ var RoadmapLib = (function () {
     ]
   };
 
+  /* ---- 利用者ごとの切り替え ----
+     preset 'owner'＝上の ROADMAP（このアプリの持ち主が決めた個人プラン）。'general'＝誰でも使える設定で、目的で中身が変わる。
+     purpose：'record'（記録だけ・目標や判定を出さない）／'build'（体作り）／'cut'（減量）
+     プロフィールは、Apps Script では appProfile_()（Code.gs）、画面では端末に保存した kt_profile から読む。どちらも無ければ owner（従来どおり） */
+  var OWNER_ROADMAP = ROADMAP, active = 'owner';
+  var PURPOSE_LABEL = { record: '記録だけ', build: '体作り', cut: '減量' };
+  /* 目標の体脂肪率の下限（一般向けの安全側の値）。性別が未入力なら女性の値を使う */
+  var GOAL_FAT_FLOOR = { M: 10, F: 18 };
+  function generalRoadmap(purpose) {
+    var cut = purpose === 'cut', build = purpose === 'build';
+    return {
+      id: 'general-' + purpose, general: true, purpose: purpose, title: PURPOSE_LABEL[purpose], decidedAt: null, rules: [],
+      phases: [{
+        key: purpose, label: PURPOSE_LABEL[purpose], from: null, to: null, approx: true,
+        kcalFromEnergy: cut ? { min: 0.80, max: 0.90 } : build ? { min: 1.00, max: 1.10 } : null,
+        kcal: null, protein: null, fat: null, carbs: null, training: [], cardio: { speedMin: null, speedMax: null, perWeek: null }, sets: null,
+        targets: { fatPct: null, leanKg: null, weightKg: null, ffmiAdj: null }
+      }],
+      maintainPhase: { key: 'maintain', label: '維持', from: null, to: null, approx: true, kcal: null, protein: null, fat: null, carbs: null, training: [], cardio: { speedMin: null, speedMax: null, perWeek: null }, sets: null, targets: { fatPct: null, leanKg: null, weightKg: null, ffmiAdj: null } }
+    };
+  }
+  function readProfile() {
+    try {
+      if (typeof appProfile_ === 'function') return appProfile_();
+      if (typeof localStorage !== 'undefined') return JSON.parse(localStorage.getItem('kt_profile') || 'null');
+    } catch (e) {}
+    return null;
+  }
+  /* いま有効なプランを返す（呼ぶたびにプロフィールを確認する） */
+  var pinned; // テスト用：sync(プロフィール) で渡した値を、以後の呼び出しでも使う
+  function sync(profile) {
+    if (profile !== undefined) pinned = profile;
+    var p = pinned !== undefined ? pinned : readProfile();
+    var key = p && p.preset === 'general' ? (PURPOSE_LABEL[p.purpose] ? p.purpose : 'record') : 'owner';
+    if (key !== active) { active = key; ROADMAP = key === 'owner' ? OWNER_ROADMAP : generalRoadmap(key); }
+    return ROADMAP;
+  }
+  function goalFatFloor(sex) { return sex === 'M' ? GOAL_FAT_FLOOR.M : GOAL_FAT_FLOOR.F; }
+
   function toDays(s) { var p = String(s).split('/'); return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000); }
   function fromDays(n) { var d = new Date(n * 86400000); return d.getUTCFullYear() + '/' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '/' + ('0' + d.getUTCDate()).slice(-2); }
   function r1(n) { return Math.round(n * 10) / 10; }
@@ -127,7 +166,8 @@ var RoadmapLib = (function () {
 
   /* 日付 → いまのフェーズ。{phase, index, daysLeft, next}。第1期より前でも第1期、最後の期を過ぎたら null */
   function current(date, rm) {
-    rm = rm || ROADMAP;
+    rm = rm || sync();
+    if (rm.general) return { phase: rm.phases[0], index: 0, daysLeft: null, next: null, started: true };
     var d = toDays(date), ph = rm.phases, i;
     for (i = 0; i < ph.length; i++) {
       var next = ph[i + 1];
@@ -225,7 +265,7 @@ var RoadmapLib = (function () {
 
   /* いまの期の胸・脚の週セット数の範囲 {chest:{min,max}, legs:{min,max}}。範囲が無い期（バルク・維持）は null。YKトレーニングの目標と「今週のバランス」が同じ数値を使う */
   function phaseSets(decision, planPhase, rm) {
-    var s = phaseFor({ decision: decision || '', planPhase: planPhase }, rm || ROADMAP).phase.sets;
+    var s = phaseFor({ decision: decision || '', planPhase: planPhase }, rm || sync()).phase.sets;
     return s || null;
   }
 
@@ -254,7 +294,8 @@ var RoadmapLib = (function () {
      ・脂質：期に範囲があればそれ。無ければ 下限＝max(40g, カロリーの20%)、上限＝30%。炭水化物が決まっている期は残りカロリーから逆算した値を目安にする
      出せない項目は含めない（呼び出し側が今の値を残す） */
   function autoMealGoals(o, rm) {
-    rm = rm || ROADMAP; o = o || {};
+    rm = rm || sync(); o = o || {};
+    if (rm.general && rm.purpose === 'record') return null;
     var w = Number(o.weightKg) > 0 ? Number(o.weightKg) : 0, adopted = Number(o.adoptedKcal) > 0 ? Number(o.adoptedKcal) : 0;
     var bf = o.fat7 && Number(o.fat7.avg) > 0 ? Number(o.fat7.avg) : (Number(o.fatPct) > 0 ? Number(o.fatPct) : 0);
     var en = energy(o), pf = phaseFor(o, rm), phase = effective(pf.phase, en, { weightKg: w, fatPct: bf });
@@ -289,7 +330,9 @@ var RoadmapLib = (function () {
     if (src.protein) parts.push('たんぱく質＝' + (src.protein === 'planLean' ? '除脂肪量' + phase.dynamicProtein.leanKg + 'kg×' + phase.proteinPerLean.min + '〜' + phase.proteinPerLean.max + 'g（目安×' + phase.proteinPerLean.target + '）' : src.protein === 'plan' ? (phase.proteinPerLean ? '体組成がまだ無いため控えの範囲' : 'マスタープランの範囲') : src.protein === 'lean' ? '体脂肪率が高めなので除脂肪量×2.0〜2.5g（目安×2.2）' : '体重×1.6〜2.2g（目安×1.8）'));
     if (src.fat) parts.push('脂質＝' + (src.fat === 'plan' ? 'マスタープランの範囲' : src.fat === 'back' ? 'カロリーから、たんぱく質とマスタープランの炭水化物を引いた残り（下限＝20%か40g、上限＝30%）' : 'カロリーの20〜30%（目安25%）'));
     if (src.carbs) parts.push('炭水化物＝マスタープランの範囲' + g.carbsMin + '〜' + g.carbsMax + 'g');
-    return { phaseKey: phase.key, phaseLabel: phase.label, goals: g, source: src, energy: en, summary: phase.label + ' に合わせて自動計算：' + parts.join('、') + '。' };
+    var summary = phase.label + ' に合わせて自動計算：' + parts.join('、') + '。';
+    if (rm.general) summary = summary.replace(/マスタープランの/g, 'アプリの');
+    return { phaseKey: phase.key, phaseLabel: phase.label, goals: g, source: src, energy: en, summary: summary };
   }
 
   /* ---- 計画の点検：記録（消費カロリー・体組成）とマスタープランの数値が噛み合っているかを確かめる（AIは使わない）。
@@ -297,7 +340,8 @@ var RoadmapLib = (function () {
      戻り値 [{key, level:'ok'|'info'|'warn', title, body}]。数値の変更はしない（決めるのは本人）。 */
   var BULK_MIN_SURPLUS = 150, CUT_MIN_DEFICIT = 150;
   function planCheck(o, rm) {
-    rm = rm || ROADMAP; o = o || {};
+    rm = rm || sync(); o = o || {};
+    if (rm.general) return [];
     var out = [], E = o.energy && o.energy.kcal > 0 ? o.energy.kcal : 0, s = o.state || {}, first = rm.phases[0], second = rm.phases[1];
     var pf = phaseFor(o, rm), inFirst = pf.phase.key === first.key, ebasis = o.energy && o.energy.basis === 'estimated' ? '（基礎代謝からの見積もり）' : '（記録からの実測）';
     if (!E) { out.push({ key: 'energy', level: 'info', title: '消費カロリーがまだ分かりません', body: '体組成（基礎代謝）を記録すると、計画の点検ができます。' }); return out; }
@@ -497,7 +541,8 @@ var RoadmapLib = (function () {
      ctx＝{fat7, decision}。decision：''＝未選択（第1期のまま）／'advance'＝第2期へ進む／'maintain'＝第3期（維持・回復）にする／'hold'＝いまのプラン（第1期）を据え置く
      戻り値 {phase, index, ready, decision, needChoice, overdue} */
   function resolve(date, ctx, rm) {
-    rm = rm || ROADMAP; ctx = ctx || {};
+    rm = rm || sync(); ctx = ctx || {};
+    if (rm.general) return { phase: rm.phases[0], index: 0, ready: false, decision: ctx.decision === 'maintain' ? 'maintain' : '', needChoice: false, overdue: false };
     var first = rm.phases[0], dec = ctx.decision === 'advance' || ctx.decision === 'hold' || ctx.decision === 'maintain' || ctx.decision === 'shred' || ctx.decision === 'shred8' ? ctx.decision : '';
     var goal = first.targets.fatPct, f = ctx.fat7;
     var ready = !!(f && goal != null && f.avg <= goal);
@@ -519,7 +564,8 @@ var RoadmapLib = (function () {
     return '睡眠の直近7日平均は ' + sl.avg + '時間（記録 ' + sl.days + '日分、条件は' + SLEEP_MIN_H + '時間以上）。';
   }
   function advice(ctx, rm) {
-    rm = rm || ROADMAP; ctx = ctx || {};
+    rm = rm || sync(); ctx = ctx || {};
+    if (rm.general) return [];
     var out = [], first = rm.phases[0], goal = first.targets.fatPct, f = ctx.fat7, r = resolve(ctx.date || '2026/11/18', ctx, rm);
     var shredMode = ctx.decision === 'shred' || ctx.decision === 'shred8';
     var maintMode = ctx.decision === 'maintain' || (ctx.planPhase === 'maintain' && !shredMode); // 絞り込みを選んでいれば、計画が維持期の設定でも絞り込み（phaseFor・adjustCfg と同じ優先順）
@@ -561,7 +607,8 @@ var RoadmapLib = (function () {
      near＝あと体脂肪率2%以内、または見込み4週以内。reached＝もう届いている（選ぶ段階）。 */
   var APPROACH_PCT = 2, APPROACH_WEEKS = 4;
   function approach(ctx, rm) {
-    rm = rm || ROADMAP; ctx = ctx || {};
+    rm = rm || sync(); ctx = ctx || {};
+    if (rm.general) return null;
     var dec = ctx.decision, f = ctx.fat7, kind, goal, next;
     if (!f || f.avg == null) return null;
     if (dec === 'shred') { kind = 'shred'; goal = rm.shredPhase.targets.fatPct; next = '維持にするか、8%を目指すか'; }
@@ -588,7 +635,12 @@ var RoadmapLib = (function () {
      ''/'hold'＝第1期（減量）、'advance'＝第2期バルク、'shred'／'shred8'＝絞り込み期（12%／8%）、'maintain'（または減量計画が維持期）＝維持。
      kcalMin/kcalMax＝そのモードの目標カロリーの範囲（維持は範囲なし＝0）。floorFat＝維持期の最低ラインの既定（第1期の体脂肪率目標） */
   function adjustCfg(decision, planPhase, rm, body, en) {
-    rm = rm || ROADMAP; body = body || {};
+    rm = rm || sync(); body = body || {};
+    if (rm.general) {
+      var gm = decision === 'maintain' || planPhase === 'maintain' ? 'maintain' : rm.purpose === 'build' ? 'bulk' : 'cut';
+      var gp = effective(gm === 'maintain' ? rm.maintainPhase : rm.phases[0], en, body), gk = gm === 'maintain' || rm.purpose === 'record' ? null : gp.kcal, gr = proteinFor(gp, body.weightKg, body.fatPct);
+      return { mode: gm, recover: false, kcalMin: gk ? gk.min : 0, kcalMax: gk ? gk.max : 0, floorFat: 0, protein: gr ? { min: gr.min, target: gr.target, max: gr.max } : null };
+    }
     var shred = decision === 'shred' || decision === 'shred8';
     var mode = decision === 'maintain' || (planPhase === 'maintain' && !shred) ? 'maintain' : decision === 'advance' ? 'bulk' : shred ? 'shred' : 'cut';
     var sp = decision === 'shred8' ? rm.shred8Phase : rm.shredPhase;
@@ -601,7 +653,8 @@ var RoadmapLib = (function () {
 
   /* AI（総合コーチ・AIトレーナー）に渡す要約。AIはこの数値を引用するだけで、再計算しない */
   function brief(date, state, avg, ctx, rm) {
-    rm = rm || ROADMAP;
+    rm = rm || sync();
+    if (rm.general) return null;
     var en = ctx && ctx.energy ? ctx.energy : null;
     var r = resolve(date, ctx, rm), p = effective(r.phase, en, state), next = rm.phases[r.index + 1] ? effective(rm.phases[r.index + 1], en, state) : null;
     return {
@@ -622,6 +675,6 @@ var RoadmapLib = (function () {
     };
   }
 
-  return { phaseSets: phaseSets, sleep7: sleep7, SLEEP_MIN_H: SLEEP_MIN_H, bodyState: bodyState, ROADMAP: ROADMAP, OVER_SETS: OVER_SETS, ADVICE: ADVICE, balance: balance, current: current, cardioCheck: cardioCheck, fat7: fat7, resolve: resolve, advice: advice, approach: approach, APPROACH_PCT: APPROACH_PCT, adjustCfg: adjustCfg, MAINT_BAND_PCT: MAINT_BAND_PCT, BULK_OVER_PCT: BULK_OVER_PCT, mealGoals: mealGoals, autoMealGoals: autoMealGoals, ACTIVITY: ACTIVITY, energy: energy, proteinFor: proteinFor, planCheck: planCheck, effective: effective, kcalRuleText: kcalRuleText, basisText: basisText, progress: progress, mealCheck: mealCheck, brief: brief };
+  return { phaseSets: phaseSets, sleep7: sleep7, SLEEP_MIN_H: SLEEP_MIN_H, bodyState: bodyState, get ROADMAP() { return sync(); }, sync: sync, goalFatFloor: goalFatFloor, PURPOSE_LABEL: PURPOSE_LABEL, OVER_SETS: OVER_SETS, ADVICE: ADVICE, balance: balance, current: current, cardioCheck: cardioCheck, fat7: fat7, resolve: resolve, advice: advice, approach: approach, APPROACH_PCT: APPROACH_PCT, adjustCfg: adjustCfg, MAINT_BAND_PCT: MAINT_BAND_PCT, BULK_OVER_PCT: BULK_OVER_PCT, mealGoals: mealGoals, autoMealGoals: autoMealGoals, ACTIVITY: ACTIVITY, energy: energy, proteinFor: proteinFor, planCheck: planCheck, effective: effective, kcalRuleText: kcalRuleText, basisText: basisText, progress: progress, mealCheck: mealCheck, brief: brief };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = RoadmapLib;

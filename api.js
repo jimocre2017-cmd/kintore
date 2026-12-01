@@ -207,6 +207,23 @@ var KT = (function () {
 
   function cur() { return (window.APP && APP.data) || localView(LS.get('kt_init', null)); }
 
+  /* ---------- 利用者の設定（目的） ---------- */
+  function saveProfile(init) { if (init && init.profile) LS.set('kt_profile', init.profile); }
+  function profile() { return LS.get('kt_profile', null); }
+
+  /* 設定用リンク（またはその #setup= 以降）を貼り付けて設定する。
+     iPhone はホーム画面に追加したアプリと Safari で保存場所が分かれるため、アプリ側で貼り付けられるようにする */
+  function configureFromLink(text) {
+    var m = String(text || '').trim().match(/#setup=(\S+)$/);
+    if (!m) return false;
+    try {
+      var c = JSON.parse(decodeURIComponent(m[1]));
+      if (!c || !/^https:\/\/script\.google\.com\//.test(c.api) || !c.token) return false;
+      LS.set('kt_cfg', { api: c.api, token: c.token });
+      return true;
+    } catch (e) { return false; }
+  }
+
   /* ---------- 同期 ---------- */
   var syncing = null, syncTimer = null;
   function sync() {
@@ -240,6 +257,7 @@ var KT = (function () {
         LS.set('kt_queue', queue().filter(function (op) { return !done[op.qid]; }));
       }
       LS.set('kt_init', init);
+      saveProfile(init);
       LS.set('kt_synced', Date.now());
       status.online = true; status.error = null;
       var view = localView(init);
@@ -662,6 +680,9 @@ var KT = (function () {
     planAdvise: function (req) { return api('planAdvise', [req || {}], 120000).then(function (r) { return r; }, onlineOnly); },
     planApply: function (p) { return api('planApply', [p], 60000).then(function (d) { LS.set('kt_plan', d); return d; }, onlineOnly); },
     planAuto: function () { return api('planAuto', [], 90000).then(function (d) { LS.set('kt_plan', d); return d; }, onlineOnly); },
+    appPurposeSet: function (v) { return api('appPurposeSet', [v], 30000).then(function (p) { LS.set('kt_profile', p); LS.del('kt_plan'); return p; }, onlineOnly); },
+    profile: profile,
+    configureFromLink: configureFromLink,
     roadmapSet: function (d) { return api('roadmapSet', [d], 30000).then(function (r) { LS.set('kt_plan', r); return r; }, onlineOnly); },
     planPauseApply: function (p) { return api('planPauseApply', [p], 30000).then(function (d) { LS.set('kt_plan', d); return d; }, onlineOnly); },
 

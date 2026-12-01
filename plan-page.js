@@ -84,7 +84,9 @@ function rmNoticesHtml(rec, AP, today, f7, R){
 }
 function renderRoadmap(){
   var el = $('roadmapCard'); if (!el || typeof RoadmapLib === 'undefined') return;
-  var RM = RoadmapLib.ROADMAP, today = (S.body && S.body.today) || KT.today(), ctx = rmCtx(today), R = RoadmapLib.resolve(today, ctx);
+  var RM = RoadmapLib.ROADMAP, today = (S.body && S.body.today) || KT.today();
+  if (RM.general) { el.innerHTML = rmGeneralHtml(RM, today); return; }
+  var ctx = rmCtx(today), R = RoadmapLib.resolve(today, ctx);
   var st = rmState(), avg = rmMealAvg(today), h = '<div class="rm"><h3>マスタープラン　'+esc(RM.title)+'<button type="button" class="tlink" data-term="diff">ⓘ 違いと意味</button></h3>';
   var first = RM.phases[0], f7 = ctx.fat7;
   h += '<div class="note" style="margin:0 0 4px">切り替えの条件：体脂肪率の直近7日平均が '+first.targets.fatPct+'% に届いたら、第2期へ進むか据え置くかを選びます（日付では自動で切り替わりません）。'+(f7 ? '　いまの直近7日平均：<b class="num">'+f1(f7.avg)+'%</b>（'+f7.days+'日分）' : '　直近7日の測定が3日未満のため、まだ判定できません。')+'</div>';
@@ -172,6 +174,15 @@ function renderRoadmap(){
   var s12 = $('rmShred12'); if (s12) s12.onclick = function(){ if (R.decision !== 'shred') rmDecide('shred'); };
   var s8b = $('rmShred8'); if (s8b) s8b.onclick = function(){ if (R.decision !== 'shred8') rmDecide('shred8'); };
 }
+// 一般向け：目的と、その目的での1日の食事の目安だけを出す（個人プランの期・切り替えは出さない）
+function rmGeneralHtml(RM, today){
+  var h = '<div class="rm"><h3>いまの目的：'+esc(RM.title)+'</h3>';
+  if (RM.purpose === 'record') return h + '<div class="note">記録だけのモードです。目標・判定・助言は出しません。目的は筋トレ記録の画面の上で変えられます。</div></div>';
+  var ph = RoadmapLib.effective ? RoadmapLib.effective(RM.phases[0], rmEnergy(), rmState()) : RM.phases[0];
+  h += '<div class="note">'+(RM.purpose === 'cut' ? 'カロリーは消費の見込みの80〜90%（1日10〜20%の不足）。下限は基礎代謝を割りません。' : 'カロリーは消費の見込みの100〜110%。筋トレの重さ・回数を少しずつ伸ばします。')+'たんぱく質は体重から自動で出します。</div>';
+  h += ph && ph.kcal ? '<div class="kvs"><div>カロリー<b class="num">'+rmRange(ph.kcal)+'</b></div></div>' : '<div class="note">体組成（基礎代謝）を記録すると、1日の目安が出ます。</div>';
+  return h + '<div class="note">目的は筋トレ記録の画面の上で変えられます。</div></div>';
+}
 // 計画の点検：記録（消費カロリーの見込み・体組成）とマスタープランの数値が噛み合っているか（RoadmapLib.planCheck。AIは使わない）
 // 消費の見込み（計算の前に使う版）：減量計画の直近の結果（実測ならそれ）→ 基礎代謝×係数。Apps Script の planEnergy_ と同じ順
 function rmEnergyStored(){
@@ -208,7 +219,7 @@ function rmDecide(d){
 // 減量計画の「いまの局面」を維持期にする（最低体脂肪率＝第1期の目標）。ほかの設定はそのまま
 function rmMaintPlan(){
   if (S.rmBusy) return;
-  var p = (S.plan && S.plan.plan) || {}, fl = RoadmapLib.ROADMAP.phases[0].targets.fatPct;
+  var p = (S.plan && S.plan.plan) || {}, fl = RoadmapLib.ROADMAP.phases[0].targets.fatPct || 0;
   var req = { goalFat: p.goalFat, startDate: p.startDate, weeklyLossKg: p.weeklyLossKg, deadline: p.deadline, activity: p.activity, shape: p.shape, phase: 'maintain', floorFat: p.floorFat || fl };
   S.rmBusy = true; renderRoadmap();
   KT.call('planSet', req).then(function(d){ S.plan = d; S.ai = null; return KT.call('bodyInit').catch(function(){ return S.body; }); })

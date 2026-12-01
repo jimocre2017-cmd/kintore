@@ -20,6 +20,27 @@ var AI_PROFILE = [
   '懸垂バー（プルアップ）がある。バーベル・ケーブルマシンは無い。タブレットで1セットごとに記録している。'
 ].join('');
 
+/** AIに渡すトレーニング環境。一般向けは、表示中の種目の器具から作る（持ち主の器具を当てはめない） */
+function aiProfile_() {
+  if (typeof appProfile_ !== 'function' || appProfile_().preset !== 'general') return AI_PROFILE;
+  var seen = {};
+  getExercises_().forEach(function (e) { if (e.active !== false && e.equipment) seen[e.equipment] = 1; });
+  return '使える器具（アプリで表示中の種目から）：' + (Object.keys(seen).join('、') || '指定なし') + '。ここに無い器具は使わない前提にする。';
+}
+
+/** 一般向けのとき、全AI共通で添える利用者の前提（個人プラン向けの指示を当てはめないため） */
+function aiUserNote_() {
+  var p;
+  try { p = appProfile_(); } catch (e) { return ''; }
+  if (p.preset !== 'general') return '';
+  return '\n\n## この利用者について（上の指示より優先）\n'
+    + '- 目的：' + RoadmapLib.PURPOSE_LABEL[p.purpose] + '／性別：' + (p.sex === 'F' ? '女性' : p.sex === 'M' ? '男性' : '未入力') + (p.age ? '／年齢：' + p.age + '歳' : '') + '\n'
+    + '- 上の指示にある「減量中」「マスタープラン」「リコンプ」などの前提や、特定の人の器具・けが・体の目標は当てはめない。目的に合わせて答える。\n'
+    + '- 「記録だけ」の人には、頼まれていない減量・食事制限をすすめない。「体作り」の人に赤字の食事をすすめない。\n'
+    + '- 体脂肪率は' + RoadmapLib.goalFatFloor(p.sex) + '%を下回る目標をすすめない。極端な食事制限はすすめない。月経の乱れ・めまい・強い疲労の記述があれば、減量を止めて医療機関への相談を促す。'
+    + (p.age && p.age < 18 ? '\n- 18歳未満のため、減量の指示はしない。' : '');
+}
+
 var AI_MODES = {
   review: '今月のワークアウトの振り返り',
   focus: '指定した部位の集中強化',
@@ -55,7 +76,7 @@ function aiConsult(req) {
     note ? '要望・体調：' + note : '要望・体調：特になし',
     '',
     '# トレーニング環境',
-    AI_PROFILE,
+    aiProfile_(),
     '',
     '# 記録データ（JSON）',
     JSON.stringify(ctx.data)
@@ -539,6 +560,7 @@ function aiThinkRemember_(model, think) {
 //  429（混雑）は、待ち時間を空けて最大2回やり直す。1日の上限のときはやり直さず、もう一方のモデルに切り替える
 function gemini_(system, user, schema, images, opts) {
   opts = opts || {};
+  system += aiUserNote_();
   var key = geminiKey_();
   var model = aiModel_('', !!opts.lite);
   var useSchema = true, tries = 0, srv = 0, rl = 0, swapped = false, quota = null, lastRes = null;

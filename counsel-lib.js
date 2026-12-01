@@ -122,6 +122,12 @@ var CounselLib = (function () {
     return { sex: sx, age: a >= 10 && a <= 100 ? a : null };
   }
 
+  /** 回答の目的 → アプリの目的（'cut'｜'build'｜'record'）。未回答は '' */
+  function purposeKey(ans) {
+    var p = (ans || {}).purpose;
+    return p === '脂肪を落とす' ? 'cut' : p === '筋肉をつける' ? 'build' : p ? 'record' : '';
+  }
+
   /** 見直しの時期か。updatedAt が無ければ初回 */
   function status(updatedAt, today, skipped) {
     if (skipped) return { state: 'skipped' };
@@ -145,6 +151,6 @@ var CounselLib = (function () {
     return parts.join(' ／ ');
   }
 
-  return { INTERVAL_DAYS: INTERVAL_DAYS, REGIONS: REGIONS, sections: sections, isShown: isShown, ynText: ynText, redFlags: redFlags, compile: compile, profile: profile, status: status, sectionSummary: sectionSummary, toDays: toDays };
+  return { INTERVAL_DAYS: INTERVAL_DAYS, REGIONS: REGIONS, sections: sections, isShown: isShown, ynText: ynText, redFlags: redFlags, compile: compile, profile: profile, purposeKey: purposeKey, status: status, sectionSummary: sectionSummary, toDays: toDays };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = CounselLib;
