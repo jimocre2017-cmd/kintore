@@ -67,7 +67,8 @@ function photoAutoAssign_(n, res) {
 // ---------- Drive まわり ----------
 
 function photoAutoRoot_() {
-  var id = PropertiesService.getScriptProperties().getProperty('BODYPIC_FOLDER_ID') || PHAUTO_FOLDER_ID;
+  var id = PropertiesService.getScriptProperties().getProperty('BODYPIC_FOLDER_ID') || (typeof appProfile_ !== 'function' || appProfile_().preset === 'owner' ? PHAUTO_FOLDER_ID : '');
+  if (!id) throw new Error('写真の取り込み元フォルダが未設定です（スクリプトのプロパティ BODYPIC_FOLDER_ID）');
   return DriveApp.getFolderById(id);
 }
 

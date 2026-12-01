@@ -137,6 +137,7 @@ function planSet(p) {
   if (isNaN(floor) || floor < 0 || floor > 40) throw new Error('最低体脂肪率は0〜40で入力してください（空欄なら設定なし）');
   if (floor && floor > goal && phase === 'cut') throw new Error('最低体脂肪率は、目標の体脂肪率以下にしてください');
   if (phase === 'maintain' && !floor) throw new Error('維持期は最低体脂肪率の入力が必要です');
+  if (typeof checkGoalFat_ === 'function') { checkGoalFat_(goal, '目標の体脂肪率'); checkGoalFat_(floor, '最低体脂肪率'); }
   var pr = PropertiesService.getScriptProperties();
   pr.setProperty('PLAN_SHAPE', shape);
   pr.setProperty('PLAN_PHASE', phase);

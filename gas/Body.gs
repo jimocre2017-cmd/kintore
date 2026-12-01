@@ -106,8 +106,18 @@ function goalFat_() {
 function bodySetGoal(v) {
   var n = v === '' || v === null || v === undefined ? 0 : Number(v);
   if (isNaN(n) || n < 0 || n > 60) throw new Error('目標の体脂肪率は0〜60で入力してください（0＝目標なし）');
+  if (typeof checkGoalFat_ === 'function') checkGoalFat_(n, '目標の体脂肪率');
   PropertiesService.getScriptProperties().setProperty('BODY_GOAL_FAT', String(Math.round(n * 10) / 10));
   return n;
+}
+
+/** 一般向けでは、低すぎる体脂肪率の目標を受け付けない（0＝目標なしは可） */
+function checkGoalFat_(n, label) {
+  if (typeof appProfile_ !== 'function') return;
+  var p = appProfile_();
+  if (p.preset !== 'general' || !n) return;
+  var min = RoadmapLib.goalFatFloor(p.sex);
+  if (n < min) throw new Error(label + 'は' + min + '%以上にしてください（体への負担を避けるための下限です' + (p.sex ? '' : '。性別が未入力のため高めの値にしています') + '）');
 }
 
 // 値の検証。空欄は null。範囲外は理由つきでエラー

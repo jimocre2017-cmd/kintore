@@ -606,7 +606,20 @@ function showSetup(msg){
   document.querySelector('main').outerHTML = '<div class="setup"><div class="card"><h3 style="margin-top:0">アプリ版の設定</h3>'
     + (msg ? '<p style="color:var(--danger)">'+esc(msg)+'</p>' : '')
     + '<p>パソコンやタブレットで、いつもの記録ページ（Googleログイン版）を開き、右上の「📱 アプリ版」を押してください。表示されたQRコードをこのスマホで読み取るか、リンクを開くと自動で設定されます。</p>'
-    + '<p style="font-size:13px;color:var(--ink-3)">設定後、Chromeのメニューから「アプリをインストール」（または「ホーム画面に追加」）を押すと、アプリとして使えます。</p></div></div>';
+    + '<p style="font-size:13px;color:var(--ink-3)">Android：設定後、Chromeのメニューから「アプリをインストール」（または「ホーム画面に追加」）を押すと、アプリとして使えます。</p>'
+    + '<h4 style="margin:14px 0 4px">iPhone の場合</h4>'
+    + '<ol style="font-size:14px;padding-left:20px;margin:0">'
+    + '<li>このページを Safari で開き、共有ボタン（□に↑）→「ホーム画面に追加」</li>'
+    + '<li>ホーム画面にできた「筋トレ」アイコンから開く</li>'
+    + '<li>設定用リンクをコピーして、下の欄に貼り付けて「設定する」</li></ol>'
+    + '<p style="font-size:13px;color:var(--ink-3)">iPhone はホーム画面のアプリと Safari で保存場所が別のため、アイコンから開いたこの画面で貼り付けてください。</p>'
+    + '<input id="setupPaste" type="url" placeholder="設定用リンクを貼り付け" style="width:100%;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);box-sizing:border-box">'
+    + '<button id="setupGo" style="margin-top:8px;width:100%;padding:12px;border-radius:12px;font-weight:700">設定する</button></div></div>';
+  var go = $('setupGo');
+  if (go) go.onclick = function(){
+    if (KT.configureFromLink($('setupPaste').value)) location.reload();
+    else toast('リンクを読み取れませんでした。「#setup=」を含む設定用リンク全体を貼り付けてください', true);
+  };
 }
 function init(){
   if (!KT.configured()) { showSetup(); return; }
@@ -752,7 +765,8 @@ function renderList(){
   });
   h += '<button class="addbtn" id="openAdd">＋ 種目を追加</button><button class="addbtn" id="openVis" style="margin-top:8px">種目の表示設定（オン／オフ）</button><button class="addbtn" id="openCs" style="margin-top:8px">カウンセリングシート（回答・見直し）</button>';
   h += '<div style="margin-top:16px"><h2>今日の部位別</h2><div class="today-parts" id="todayParts"></div></div>';
-  listHost().innerHTML = counselBannerHtml() + h + ykCardHtml();
+  listHost().innerHTML = purposeCardHtml() + counselBannerHtml() + h + ykCardHtml();
+  bindPurposeCard();
   bindListCommon();
   $('openAdd').addEventListener('click', openAdd);
   $('openVis').addEventListener('click', openVis);
@@ -1506,8 +1520,10 @@ function csSave(){
   var btn = $('csNext'); btn.disabled = true; btn.textContent = '保存中…';
   var chart = CounselLib.compile(CS.ans, CS.eqAll, KT.today());
   var ch = CS.applyGear ? csGearChanges() : { on: [], off: [] };
+  var pk = CounselLib.purposeKey(CS.ans);
   call('counselSave', { answers: CS.ans, chart: chart, profile: CounselLib.profile(CS.ans) }).then(function(){
     var p = Promise.resolve(null);
+    if (pk && isGeneral() && pk !== appProfile().purpose) p = p.then(function(){ return KT.appPurposeSet(pk).then(function(pf){ APP.data.profile = pf; return null; }, function(){ return null; }); });
     if (ch.on.length) p = p.then(function(){ return call('setExercisesActive', ch.on, true); });
     if (ch.off.length) p = p.then(function(){ return call('setExercisesActive', ch.off, false); });
     return p;
@@ -1683,8 +1699,28 @@ function ykInject(plan){
 function ykReinject(){ var s = ykSession(); if (s && window.YkLib) ykInject(s.plan); }
 function ykPhase(){ return Number((APP.data.settings||{})['YK_フェーズ'])===1 ? 'bulk' : 'cut'; }
 
+/* 目的（記録だけ・体作り・減量）。一般向けのときだけ表示する */
+function appProfile(){ return (APP.data && APP.data.profile) || KT.profile() || null; }
+function isGeneral(){ var p = appProfile(); return !!(p && p.preset === 'general'); }
+var PURPOSES = [['record','記録だけ','記録とグラフだけ。目標や判定は出しません'],['build','体作り','筋肉をつける。食事は消費と同じか少し多め'],['cut','減量','脂肪を落とす。食事は消費より1〜2割少なめ']];
+function purposeCardHtml(){
+  if (!isGeneral()) return '';
+  var p = appProfile(), cur = p.purpose || 'record';
+  return '<div class="card" id="purposeCard" style="margin:0 0 10px;padding:12px"><b>目的</b><small style="color:var(--ink-3);margin-left:6px">いつでも変えられます</small>'
+    + '<div style="display:flex;gap:6px;margin-top:8px">'+PURPOSES.map(function(x){ return '<button type="button" data-purpose="'+x[0]+'" class="'+(cur===x[0]?'on':'')+'" style="flex:1;padding:8px 4px;border-radius:10px;font-weight:700;'+(cur===x[0]?'background:var(--accent);color:var(--accent-ink);border-color:var(--accent)':'')+'">'+x[1]+'</button>'; }).join('')+'</div>'
+    + '<div style="font-size:13px;color:var(--ink-3);margin-top:6px">'+esc((PURPOSES.filter(function(x){ return x[0]===cur; })[0]||PURPOSES[0])[2])+'</div></div>';
+}
+function bindPurposeCard(){
+  var el = $('purposeCard'); if (!el) return;
+  Array.prototype.forEach.call(el.querySelectorAll('[data-purpose]'), function(b){
+    b.onclick = function(){
+      var v = b.getAttribute('data-purpose'); if (appProfile().purpose === v) return;
+      KT.appPurposeSet(v).then(function(p){ APP.data.profile = p; renderList(); toast('目的を「'+b.textContent+'」にしました'); }, function(e){ toast(e.message || '変更できませんでした（オンラインで試してください）', true); });
+    };
+  });
+}
 function ykCardHtml(){
-  if (!APP.data || !window.YkLib) return '';
+  if (!APP.data || !window.YkLib || isGeneral()) return '';
   var plan = ykCompute();
   if (!plan) return '';
   var D = YK.D, sh = ykShoulder(), phase = ykPhase(), h = '';
