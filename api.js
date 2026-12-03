@@ -39,6 +39,9 @@ var KT = (function () {
 
   /* ---------- サーバー呼び出し ---------- */
   function netErr(msg) { var e = new Error('オフラインのため通信できません'); e.offline = true; e.detail = msg; return e; }
+  // つながっているのに失敗したもの（時間切れ・サーバーのエラー画面）。従来どおり offline も付けて端末のデータに切り替えるが、
+  // 画面では「オフライン」と区別できるように印（server / timeout）を付ける。食事の見積もりが「名前だけ保存」に誤って切り替わらないように
+  function srvErr(msg, kind) { var e = netErr(msg); e[kind] = true; e.message = kind === 'timeout' ? 'サーバーの応答が遅く、時間切れになりました' : 'サーバーで一時的なエラーが出ました'; return e; }
 
   function api(fn, args, timeoutMs) {
     var c = cfg();
@@ -55,9 +58,10 @@ var KT = (function () {
       cache: 'no-store',
       signal: ctl ? ctl.signal : undefined
     }).then(function (r) {
-      if (!r.ok) throw netErr('HTTP ' + r.status);
-      return r.json().catch(function () { throw netErr('bad json'); });
+      if (!r.ok) throw srvErr('HTTP ' + r.status, 'server');
+      return r.json().catch(function () { throw srvErr('bad json', 'server'); });
     }, function (err) {
+      if (err && err.name === 'AbortError' && navigator.onLine !== false) throw srvErr('timeout', 'timeout');
       throw netErr(err && err.message);
     }).then(function (j) {
       clearTimeout(timer);
@@ -616,11 +620,12 @@ var KT = (function () {
       });
     },
     // 食事内容 → 栄養の見積もり（AIを使うのでオンラインのみ）
-    mealEstimate: function (req) { return api('mealEstimate', [req], 120000); }, // 通信できないときの印（e.offline）を画面に渡す（名前だけ保存への切り替え・案内に使う）
+    // サーバーの一時的なエラー（エラー画面が返る等）のときは、1回だけ自動で送り直す
+    mealEstimate: function (req) { return api('mealEstimate', [req], 150000).catch(function (e) { if (e.server) return api('mealEstimate', [req], 150000); throw e; }); }, // 通信できないときの印（e.offline）を画面に渡す（名前だけ保存への切り替え・案内に使う）
     // 食事の相談（AIを使うのでオンラインのみ）
     mealAsk: function (req) { return api('mealAsk', [req], 120000); }, // 通信できないときの印（e.offline）を画面に渡す（名前だけ保存への切り替え・案内に使う）
     // 食事の写真 → 栄養の見積もり（確信度が低いときは質問つき）。オンラインのみ
-    mealPhotoEstimate: function (req) { return api('mealPhotoEstimate', [req], 120000); }, // 通信できないときの印（e.offline）を画面に渡す（名前だけ保存への切り替え・案内に使う）
+    mealPhotoEstimate: function (req) { return api('mealPhotoEstimate', [req], 150000).catch(function (e) { if (e.server) return api('mealPhotoEstimate', [req], 150000); throw e; }); }, // 通信できないときの印（e.offline）を画面に渡す（名前だけ保存への切り替え・案内に使う）
     mealReview: function (req) { return api('mealReview', [req], 120000); }, // 通信できないときの印（e.offline）を画面に渡す（名前だけ保存への切り替え・案内に使う）
     mealSave: function (entry) {
       entry = clone(entry); entry.id = entry.id || uuid();
@@ -838,6 +843,7 @@ var KT = (function () {
   };
 
   function onlineOnly(e) {
+    if (e.server || e.timeout) throw e; // つながっているので「オンラインの時だけ」とは言わず、理由をそのまま伝える
     if (e.offline) throw new Error('この操作はオンラインの時だけできます（記録はオフラインでもできます）');
     throw e;
   }

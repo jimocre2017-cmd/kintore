@@ -367,7 +367,16 @@ function mealEstimate(req) {
   }).join('\n') : '';
   var estUser = '区分：' + type + '\n食事の内容：\n' + text + foodTxt;
   // 同じ日に同じ内容を見積もるときは、保存済みの結果を使う（req.force で作り直し）
-  var res = aiCached_('mealEst', { u: estUser }, !!req.force, function () { return gemini_(mealEstimateSystem_(), estUser, mealEstimateSchema_(), null, { fast: true }); });
+  // 内訳が空の結果は1回だけ作り直し、それでも空なら保存しない（保存すると、その日は何度押しても同じエラーになるため）
+  var estimate = function () {
+    var r = gemini_(mealEstimateSystem_(), estUser, mealEstimateSchema_(), null, { fast: true });
+    if (!mealNormalize_(r).items.length) r = gemini_(mealEstimateSystem_(), estUser, mealEstimateSchema_(), null, {});
+    var nr = mealNormalize_(r);
+    if (!nr.items.length) throw new Error(nr.note || '食事の内容から栄養を見積もれませんでした。食べたものをもう少し具体的に書いてください');
+    return r;
+  };
+  var res = aiCached_('mealEst', { u: estUser }, !!req.force, estimate);
+  if (!mealNormalize_(res).items.length) res = aiCached_('mealEst', { u: estUser }, true, estimate); // 修正前に保存された空の結果は使わない
   var out = mealNormalize_(res);
   if (!out.items.length) throw new Error(out.note || '食事の内容から栄養を見積もれませんでした。食べたものをもう少し具体的に書いてください');
   out.items.forEach(function (it) { it.line = it.name + (it.amount ? '（' + it.amount + '）' : '') + ' ' + it.kcal + 'kcal P' + it.protein + ' F' + it.fat + ' C' + it.carbs; });

@@ -558,14 +558,26 @@ function aiThinkRemember_(model, think) {
 // images（任意）：[{ mime, data(base64) }]。写真を見て答えさせるときに、文章の前に付ける
 // opts（任意）：{ lite:true } 軽い処理（コメント生成・使い方の質問）は Flash-Lite に回す／{ fast:true } 考える量を絞って速くする（数字は確定済みで、文章にするだけの処理）
 //  429（混雑）は、待ち時間を空けて最大2回やり直す。1日の上限のときはやり直さず、もう一方のモデルに切り替える
+//  500/503/504（Gemini 側の一時的な混雑）・通信エラー・空や途中で切れた応答も、少し待ってやり直し、続くときはもう一方のモデルで1回だけ試す
+//  やり直しは呼び出しから50秒以内に限る（アプリ側の待ち時間を超えないように）
+var AI_RETRY_BUDGET_MS = 50000;
 function gemini_(system, user, schema, images, opts) {
   opts = opts || {};
   system += aiUserNote_();
   var key = geminiKey_();
   var model = aiModel_('', !!opts.lite);
-  var useSchema = true, tries = 0, srv = 0, rl = 0, swapped = false, quota = null, lastRes = null;
+  var useSchema = true, tries = 0, srv = 0, rl = 0, bad = 0, swapped = false, quota = null, lastRes = null, lastErr = '', t0 = Date.now();
   var think = opts.fast ? aiThinkStart_(model) : AI_THINK_MODES.length - 1; // fast：考える量を絞って速くする（文章にするだけの処理用）
-  while (tries++ < 10) {
+  function inBudget() { return Date.now() - t0 < AI_RETRY_BUDGET_MS; }
+  function swap() { // もう一方のモデル（軽量↔メイン）で1回だけ試す。モデルごとに上限・混雑が別なので逃げ道になる
+    if (swapped) return false;
+    swapped = true;
+    var alt = aiAltModel_(model);
+    if (!alt) return false;
+    model = alt; think = opts.fast ? aiThinkStart_(model) : think;
+    return true;
+  }
+  while (tries++ < 12) {
     var gen = { responseMimeType: 'application/json' };
     if (AI_THINK_MODES[think]) gen.thinkingConfig = AI_THINK_MODES[think];
     if (useSchema && schema) gen.responseSchema = schema;
@@ -576,21 +588,45 @@ function gemini_(system, user, schema, images, opts) {
       contents: [{ role: 'user', parts: parts }],
       generationConfig: gen
     };
-    var res = UrlFetchApp.fetch(GEMINI_BASE + 'models/' + encodeURIComponent(model.name) + ':generateContent', {
-      method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key },
-      payload: JSON.stringify(body), muteHttpExceptions: true
-    });
+    var res;
+    try {
+      res = UrlFetchApp.fetch(GEMINI_BASE + 'models/' + encodeURIComponent(model.name) + ':generateContent', {
+        method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key },
+        payload: JSON.stringify(body), muteHttpExceptions: true
+      });
+    } catch (fe) { // 通信そのものの失敗（タイムアウト・一時的な接続エラー）。HTTPの応答が無いので、ここで受け止める
+      lastRes = null;
+      lastErr = 'Gemini に接続できませんでした（' + String(fe && fe.message || fe).slice(0, 80) + '）。少し待ってもう一度お試しください';
+      if (!inBudget()) break;
+      if (srv < 1) { srv++; Utilities.sleep(2000); continue; }
+      if (swap()) continue;
+      break;
+    }
     var code = res.getResponseCode();
     if (code === 200) {
+      var out;
+      try { out = aiParse_(JSON.parse(res.getContentText())); }
+      catch (pe) { // 空の応答・途中で切れたJSON：同じモデルで1回、それでもだめならもう一方のモデルで1回やり直す
+        lastRes = null; lastErr = pe && pe.message || 'Gemini の応答を読み取れませんでした。もう一度お試しください';
+        if (!inBudget()) break;
+        if (bad < 1) { bad++; continue; }
+        if (swap()) continue;
+        break;
+      }
       aiModelUsed_ = model.name;
       if (opts.fast) aiThinkRemember_(model, think);
-      return aiParse_(JSON.parse(res.getContentText()));
+      return out;
     }
-    lastRes = res;
+    lastRes = res; lastErr = '';
     if (code === 404 && model.auto) { model = aiModel_(model.name, model.lite); think = opts.fast ? aiThinkStart_(model) : think; continue; } // 自動選択したモデルが廃止された
     if (code === 400 && think < AI_THINK_MODES.length - 1 && /think/i.test(res.getContentText())) { think++; continue; } // このモデルは thinking の指定に非対応：次の指定、最後は指定なし
     if (code === 400 && useSchema) { useSchema = false; continue; }              // スキーマ指定に非対応のモデル
-    if ((code === 503 || code === 500) && srv < 2) { srv++; Utilities.sleep(2000 * srv); continue; } // 一時的な混雑：少し待って再試行
+    if (code === 500 || code === 503 || code === 504) { // 一時的な混雑：少し待って再試行。続くときはもう一方のモデルへ
+      if (!inBudget()) break;
+      if (srv < 2) { srv++; Utilities.sleep(2000 * srv); continue; }
+      if (swap()) { srv = 1; continue; }
+      break;
+    }
     if (code === 429) {
       quota = aiQuota_(res);
       if (!quota.daily && rl < 2) { // 毎分などの一時的な上限：間隔を空けてやり直す（5秒 → 10秒。Google の指定があればそれに従う。最大20秒）
@@ -598,15 +634,12 @@ function gemini_(system, user, schema, images, opts) {
         Utilities.sleep(Math.min(20, Math.max(quota.retrySec || 0, 5 * rl)) * 1000);
         continue;
       }
-      if (!swapped) { // 上限が続く：もう一方のモデル（軽量↔メイン）で1回だけ試す
-        swapped = true;
-        var alt = aiAltModel_(model);
-        if (alt) { model = alt; rl = 1; think = opts.fast ? aiThinkStart_(model) : think; continue; }
-      }
+      if (swap()) { rl = 1; continue; } // 上限が続く：もう一方のモデル（軽量↔メイン）で1回だけ試す
     }
     break;
   }
-  throw new Error(aiHttpError_(lastRes, quota));
+  if (lastRes) throw new Error(aiHttpError_(lastRes, quota));
+  throw new Error(lastErr || 'Gemini から応答がありませんでした。もう一度お試しください');
 }
 
 function aiParse_(j) {
@@ -616,7 +649,7 @@ function aiParse_(j) {
   try { return JSON.parse(text); } catch (e) {}
   var m = text.match(/\{[\s\S]*\}/);
   if (m) { try { return JSON.parse(m[0]); } catch (e2) {} }
-  throw new Error('Gemini の応答を読み取れませんでした。もう一度お試しください');
+  throw new Error('Gemini の応答を読み取れませんでした' + (c.finishReason && c.finishReason !== 'STOP' ? '（' + c.finishReason + '）' : '') + '。もう一度お試しください');
 }
 
 function aiHttpError_(res, quota) {
@@ -629,6 +662,7 @@ function aiHttpError_(res, quota) {
       : 'Gemini の利用上限に達しました（短時間に使いすぎ）。1〜2分待ってからお試しください';
   }
   if (code === 401 || code === 403) return 'Gemini の API キーが無効です（スクリプトプロパティ GEMINI_API_KEY を確認してください）';
+  if (code === 500 || code === 503 || code === 504) return 'Gemini が混雑しています（' + code + '）。1〜2分おいてもう一度お試しください';
   return 'Gemini エラー（' + code + '）：' + msg;
 }
 
