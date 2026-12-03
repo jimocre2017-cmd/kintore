@@ -365,7 +365,7 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){retu
 var tTimer = null;
 function toast(msg, err){
   var t = $('toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : '');
-  clearTimeout(tTimer); tTimer = setTimeout(function(){ t.className = 'toast' + (err ? ' err' : ''); }, 2800);
+  clearTimeout(tTimer); tTimer = setTimeout(function(){ t.className = 'toast' + (err ? ' err' : ''); }, err ? 6000 : 2800); // エラーは読めるように長めに出す
 }
 function p2(n){ return ('0'+n).slice(-2); }
 function dowLbl(s){ return '日月火水木金土'.charAt((ML.toDays(s)+4)%7); }
@@ -501,6 +501,8 @@ function renderAdd(){
   $('addBtn').textContent = past ? '＋ '+mdw(S.date)+' の食事を後から追加' : (isOffline() ? '＋ 食事を記録（オフライン：名前だけ保存できます）' : '＋ 食事を記録（AIが栄養を見積もります）');
 }
 function isOffline(){ return navigator.onLine === false; }
+// 本当に通信できないときだけ true（サーバーの一時エラー・時間切れは「オフライン」扱いにしない）
+function netDown(e){ return !!(e && e.offline && !e.server && !e.timeout); }
 function photoOffline(){
   if (!isOffline()) return false;
   toast('オフラインのため写真は見積もれません。食べたものを文字で入れて保存すると、あとでAIが分析します', true);
@@ -563,7 +565,7 @@ function laterAnalyzeAll(){
   step(0).then(function(){
     toast(done+'件を分析して記録しました。数値は概算です。食事の一覧から直せます'+(skipped.length ? '（見積もれず残した：'+skipped.join('、')+'）' : ''), !!skipped.length && !done);
   }, function(e){
-    toast((done ? done+'件は記録しました。' : '')+(e.offline ? 'オフラインになりました。つながったら続きを分析できます' : (e.message || 'AI分析に失敗しました')), true);
+    toast((done ? done+'件は記録しました。' : '')+(netDown(e) ? 'オフラインになりました。つながったら続きを分析できます' : (e.message || 'AI分析に失敗しました')), true);
   }).then(function(){ S.laterBusy = false; render(); });
 }
 function renderList(){
@@ -619,7 +621,7 @@ $('dayCard').addEventListener('click', function(e){
     if (revKey(ML.dayTotal(S.data.logs, S.date)) === key && $('revOut')) $('revOut').innerHTML = S.rev.html;
   }, function(er){
     if (healStaleCache(er)) { toast('画面を更新します…'); return; }
-    toast(er.offline ? 'オフラインのため分析できません' : (/^不明な操作/.test(er.message) ? er.message+'（アプリ側の更新が必要です。Apps Scriptの再デプロイ後に開き直してください）' : er.message), true);
+    toast(netDown(er) ? 'オフラインのため分析できません' : (/^不明な操作/.test(er.message) ? er.message+'（アプリ側の更新が必要です。Apps Scriptの再デプロイ後に開き直してください）' : er.message), true);
   }).then(function(){ revBusy = false; var bb = $('revBtn'); if (bb) { bb.disabled = false; bb.textContent = '🤖 もう一度分析する'; } });
 });
 function weekBalanceHtml(d, g){
@@ -733,7 +735,7 @@ $('aGo').onclick = function(){
       + '<small>AIの回答です。数値は概算なので、傾向をつかむ目安にしてください。食べたあとは「食事を記録」から入れると、翌日の目標に反映されます。</small></div>';
   }, function(e){
     if (healStaleCache(e)) { toast('画面を更新します…'); return; }
-    toast(e.offline ? 'オフラインのため相談できません' : (/^不明な操作/.test(e.message) ? e.message+'（アプリ側の更新が必要です。Apps Scriptの再デプロイ後に開き直してください）' : e.message), true);
+    toast(netDown(e) ? 'オフラインのため相談できません' : (/^不明な操作/.test(e.message) ? e.message+'（アプリ側の更新が必要です。Apps Scriptの再デプロイ後に開き直してください）' : e.message), true);
   }).then(function(){ askBusy = false; $('aGo').disabled = false; $('aGo').textContent = '🤖 もう一度相談する'; });
 };
 $('fClose').onclick = closeForm;
@@ -748,7 +750,8 @@ function showEst(f, r){
 }
 function errToast(e){
   if (healStaleCache(e)) { toast('画面を更新します…'); return; }
-  toast(e.offline ? 'オフラインのため見積もれません。「名前だけ保存」で、あとでAIに分析してもらえます' : (/^不明な操作/.test(e.message) ? e.message+'（画面が古いようです。アプリを閉じて開き直してください）' : e.message), true);
+  if (e.timeout || e.server) { toast(e.message+'。少し待ってもう一度押してください（数値を直接入れて保存もできます）', true); return; }
+  toast(netDown(e) ? 'オフラインのため見積もれません。「名前だけ保存」で、あとでAIに分析してもらえます' : (/^不明な操作/.test(e.message) ? e.message+'（画面が古いようです。アプリを閉じて開き直してください）' : e.message), true);
 }
 $('fEst').onclick = function(){
   var f = S.form, text = $('fText').value.trim();
@@ -760,7 +763,7 @@ $('fEst').onclick = function(){
     if (S.form !== f) return;
     showEst(f, r);
     toast('見積もりました。内容を確認して保存してください');
-  }, function(e){ if (e.offline && S.form === f && !f.edit) { saveAsLater('offline'); return; } errToast(e); }).then(function(){ f.busy = false; $('fEst').disabled = false; $('fEst').textContent = '🤖 もう一度見積もる'; });
+  }, function(e){ if (netDown(e) && S.form === f && !f.edit) { saveAsLater('offline'); return; } errToast(e); }).then(function(){ f.busy = false; $('fEst').disabled = false; $('fEst').textContent = '🤖 もう一度見積もる'; });
 };
 
 /* ---- 写真で見積もる：撮影 → 縮小（端末側） → すぐ送信。確信度が低いときだけ質問 → 答えると見積もり直す。写真は保存しない ---- */
