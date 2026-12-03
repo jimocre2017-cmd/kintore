@@ -40,8 +40,9 @@ t('429毎分が続く：5回で終わる', function () { var e = env(); e.queue(
 t('403はやり直さない', function () { var e = env(); e.queue(e.code(403)); assert.throws(function () { e.sb.gemini_('s', 'u'); }, /API キーが無効/); assert.strictEqual(e.gen().length, 1); });
 
 // 新しい振る舞い
-t('503：2秒→4秒で再試行して成功', function () { var e = env(); e.queue(e.code(503), e.code(503), e.ok()); assert.strictEqual(e.sb.gemini_('s', 'u').a, 1); assert.deepStrictEqual(e.sleeps, [2, 4]); });
-t('503が続く：もう一方のモデルで成功', function () { var e = env(); e.queue(e.code(503), e.code(503), e.code(503), e.ok()); var r = e.sb.gemini_('s', 'u'); assert.strictEqual(r.a, 1); assert.deepStrictEqual(e.gen(), ['gemini-3.6-flash', 'gemini-3.6-flash', 'gemini-3.6-flash', 'gemini-3.6-flash-lite']); });
+t('503：待たずにすぐもう一方のモデルへ切り替えて成功', function () { var e = env(); e.queue(e.code(503), e.ok()); assert.strictEqual(e.sb.gemini_('s', 'u').a, 1); assert.deepStrictEqual(e.sleeps, []); assert.deepStrictEqual(e.gen(), ['gemini-3.6-flash', 'gemini-3.6-flash-lite']); });
+t('503が両方のモデルで出る：切替後のモデルを2秒→4秒で再試行', function () { var e = env(); e.queue(e.code(503), e.code(503), e.code(503), e.ok()); assert.strictEqual(e.sb.gemini_('s', 'u').a, 1); assert.deepStrictEqual(e.sleeps, [2, 4]); assert.deepStrictEqual(e.gen(), ['gemini-3.6-flash', 'gemini-3.6-flash-lite', 'gemini-3.6-flash-lite', 'gemini-3.6-flash-lite']); });
+t('軽量モデルが503：メインへすぐ切り替える', function () { var e = env(); e.queue(e.code(503), e.ok()); e.sb.gemini_('s', 'u', null, null, { lite: true }); assert.deepStrictEqual(e.gen(), ['gemini-3.6-flash-lite', 'gemini-3.6-flash']); assert.deepStrictEqual(e.sleeps, []); });
 t('503が全部：混雑のメッセージ', function () { var e = env(); for (var i = 0; i < 8; i++) e.queue(e.code(503)); assert.throws(function () { e.sb.gemini_('s', 'u'); }, /混雑/); assert.ok(e.gen().length <= 6); });
 t('空の応答（MAX_TOKENS）：同じモデルでやり直して成功', function () { var e = env(); e.queue(e.empty(), e.ok()); assert.strictEqual(e.sb.gemini_('s', 'u').a, 1); assert.strictEqual(e.gen().length, 2); });
 t('途中で切れたJSONが続く：もう一方のモデルで成功', function () { var e = env(); e.queue(e.cut(), e.cut(), e.ok()); e.sb.gemini_('s', 'u'); assert.deepStrictEqual(e.gen(), ['gemini-3.6-flash', 'gemini-3.6-flash', 'gemini-3.6-flash-lite']); });
@@ -60,11 +61,12 @@ t('fast：thinking非対応の400は従来どおり切替', function () {
 (function () {
   var msrc = fs.readFileSync(path.join(__dirname, '..', 'gas', 'Meal.gs'), 'utf8');
   var i = msrc.indexOf('function mealEstimateSystem_()'), j = msrc.indexOf('/* ============================================================\n * 食事の相談');
+  var optsSeen = [];
   function mk(replies) {
-    var store = {}, calls = 0;
+    var store = {}, calls = 0; optsSeen.length = 0;
     var sb = { Math: Math, JSON: JSON, String: String, Number: Number, isNaN: isNaN, Object: Object,
       MEAL_TYPES: ['朝食', '昼食', '夕食', '間食', '飲酒', 'その他'], mealFoods_: function () { return []; },
-      gemini_: function () { calls++; return JSON.parse(JSON.stringify(replies.shift())); },
+      gemini_: function (a, b, c, d, o) { calls++; optsSeen.push(o || {}); return JSON.parse(JSON.stringify(replies.shift())); },
       aiCached_: function (k, key, force, fn) { var kk = JSON.stringify(key); if (!force && store[kk]) { var h = JSON.parse(store[kk]); h.cached = true; return h; } var o = fn(); store[kk] = JSON.stringify(o); return o; } };
     vm.createContext(sb); vm.runInContext(msrc.slice(i, j), sb);
     return { sb: sb, store: store, calls: function () { return calls; } };
@@ -74,6 +76,7 @@ t('fast：thinking非対応の400は従来どおり切替', function () {
   t('食事見積もり：1回目が空でも作り直して成功し、成功した結果だけ保存', function () {
     var m = mk([empty, good]); var r = m.sb.mealEstimate({ text: 'おにぎり1個', type: '昼食' });
     assert.strictEqual(r.items.length, 1); assert.strictEqual(m.calls(), 2); assert.strictEqual(Object.keys(m.store).length, 1);
+    assert.ok(optsSeen[0].lite && optsSeen[0].fast, '1回目は軽量モデル（速い）'); assert.ok(!optsSeen[1].lite && optsSeen[1].fast, '空のときはメインで作り直す');
   });
   t('食事見積もり：2回とも空ならエラーで、空の結果は保存しない（次に押すと作り直す）', function () {
     var m = mk([empty, empty, good]);

@@ -558,7 +558,8 @@ function aiThinkRemember_(model, think) {
 // images（任意）：[{ mime, data(base64) }]。写真を見て答えさせるときに、文章の前に付ける
 // opts（任意）：{ lite:true } 軽い処理（コメント生成・使い方の質問）は Flash-Lite に回す／{ fast:true } 考える量を絞って速くする（数字は確定済みで、文章にするだけの処理）
 //  429（混雑）は、待ち時間を空けて最大2回やり直す。1日の上限のときはやり直さず、もう一方のモデルに切り替える
-//  500/503/504（Gemini 側の一時的な混雑）・通信エラー・空や途中で切れた応答も、少し待ってやり直し、続くときはもう一方のモデルで1回だけ試す
+//  500/503/504（Gemini 側の混雑）は、待たずにもう一方のモデルへすぐ切り替える（混雑したモデルは1回10秒前後かかって失敗するため）。
+//  通信エラー・空や途中で切れた応答も、やり直し→もう一方のモデルで救う
 //  やり直しは呼び出しから50秒以内に限る（アプリ側の待ち時間を超えないように）
 var AI_RETRY_BUDGET_MS = 50000;
 function gemini_(system, user, schema, images, opts) {
@@ -621,10 +622,10 @@ function gemini_(system, user, schema, images, opts) {
     if (code === 404 && model.auto) { model = aiModel_(model.name, model.lite); think = opts.fast ? aiThinkStart_(model) : think; continue; } // 自動選択したモデルが廃止された
     if (code === 400 && think < AI_THINK_MODES.length - 1 && /think/i.test(res.getContentText())) { think++; continue; } // このモデルは thinking の指定に非対応：次の指定、最後は指定なし
     if (code === 400 && useSchema) { useSchema = false; continue; }              // スキーマ指定に非対応のモデル
-    if (code === 500 || code === 503 || code === 504) { // 一時的な混雑：少し待って再試行。続くときはもう一方のモデルへ
+    if (code === 500 || code === 503 || code === 504) { // 混雑：混んでいるモデルで待たず、まずもう一方のモデルへすぐ切り替える。そちらも混んでいれば少し待って再試行
       if (!inBudget()) break;
+      if (swap()) continue;
       if (srv < 2) { srv++; Utilities.sleep(2000 * srv); continue; }
-      if (swap()) { srv = 1; continue; }
       break;
     }
     if (code === 429) {

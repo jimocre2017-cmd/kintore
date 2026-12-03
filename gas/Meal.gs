@@ -368,9 +368,11 @@ function mealEstimate(req) {
   var estUser = '区分：' + type + '\n食事の内容：\n' + text + foodTxt;
   // 同じ日に同じ内容を見積もるときは、保存済みの結果を使う（req.force で作り直し）
   // 内訳が空の結果は1回だけ作り直し、それでも空なら保存しない（保存すると、その日は何度押しても同じエラーになるため）
+  // 文章の見積もりは軽量モデル（Flash-Lite）を先に使う（メインより数倍速く、混雑もしにくい）。混雑・失敗時は gemini_ がメインへ切り替える
+  // 内訳が空のときだけ、メインのモデルでもう1回見積もる
   var estimate = function () {
-    var r = gemini_(mealEstimateSystem_(), estUser, mealEstimateSchema_(), null, { fast: true });
-    if (!mealNormalize_(r).items.length) r = gemini_(mealEstimateSystem_(), estUser, mealEstimateSchema_(), null, {});
+    var r = gemini_(mealEstimateSystem_(), estUser, mealEstimateSchema_(), null, { lite: true, fast: true });
+    if (!mealNormalize_(r).items.length) r = gemini_(mealEstimateSystem_(), estUser, mealEstimateSchema_(), null, { fast: true });
     var nr = mealNormalize_(r);
     if (!nr.items.length) throw new Error(nr.note || '食事の内容から栄養を見積もれませんでした。食べたものをもう少し具体的に書いてください');
     return r;
