@@ -4,11 +4,11 @@ var src = fs.readFileSync(path.join(__dirname, '..', 'gas', 'AiTrainer.gs'), 'ut
 function env() {
   var props = { GEMINI_API_KEY: 'k' }, sleeps = [], fetches = [], script = [], clock = { t: 0 };
   var models = ['models/gemini-3.6-flash', 'models/gemini-3.5-flash', 'models/gemini-3.6-flash-lite'];
-  var FakeDate = { now: function () { return clock.t; } };
+  var FakeDate = function () { return new Date(clock.t); }; FakeDate.now = function () { return clock.t; };
   var sb = {
     console: console, JSON: JSON, Math: Math, Date: FakeDate, Object: Object, Array: Array, String: String, Number: Number, isNaN: isNaN,
     PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return props[k] === undefined ? null : props[k]; }, setProperty: function (k, v) { props[k] = String(v); }, deleteProperty: function (k) { delete props[k]; } }; } },
-    Utilities: { sleep: function (ms) { sleeps.push(ms / 1000); clock.t += ms; } },
+    Utilities: { sleep: function (ms) { sleeps.push(ms / 1000); clock.t += ms; }, formatDate: function () { return sb._pday; } }, _pday: '2026-12-03',
     UrlFetchApp: { fetch: function (url, opt) {
       fetches.push(url);
       if (/\/models\?pageSize/.test(url)) return resp(200, { models: models.map(function (n) { return { name: n, supportedGenerationMethods: ['generateContent'] }; }) });
@@ -84,9 +84,31 @@ t('fast：thinking非対応の400は従来どおり切替', function () {
     assert.strictEqual(Object.keys(m.store).length, 0);
     assert.strictEqual(m.sb.mealEstimate({ text: 'おにぎり1個', type: '昼食' }).items.length, 1);
   });
+  t('食事見積もり：空の結果の作り直しが上限エラーでも、上限ではなく「見積もれなかった」理由を返す', function () {
+    var m = mk([{ items: [], confidence: '低', note: '食事の内容ではありません' }]);
+    m.sb.gemini_ = (function (orig) { var k = 0; return function () { if (++k === 2) throw new Error('Gemini の利用上限（1日の無料枠）に達しました'); return orig.apply(null, arguments); }; })(m.sb.gemini_);
+    assert.throws(function () { m.sb.mealEstimate({ text: 'あいうえお', type: '昼食' }); }, /食事の内容ではありません/);
+  });
   t('食事見積もり：修正前に保存された空の結果は使わずに作り直す', function () {
     var m = mk([good]); m.store[JSON.stringify({ u: '区分：昼食\n食事の内容：\nおにぎり1個' })] = JSON.stringify(empty);
     assert.strictEqual(m.sb.mealEstimate({ text: 'おにぎり1個', type: '昼食' }).items.length, 1); assert.strictEqual(m.calls(), 1);
   });
 })();
+
+t('1日の上限：使い切ったモデルを覚え、次の呼び出しは最初からもう一方のモデルを使う', function () {
+  var e = env(); e.queue(e.e429(true), e.ok(), e.ok());
+  e.sb.gemini_('s', 'u'); assert.strictEqual(e.props['GEMINI_DAYOUT_gemini-3.6-flash'], '2026-12-03');
+  e.sb.gemini_('s', 'u');
+  assert.deepStrictEqual(e.gen(), ['gemini-3.6-flash', 'gemini-3.6-flash-lite', 'gemini-3.6-flash-lite']);
+});
+t('1日の上限：日付（太平洋時間）が変われば、またメインを使う', function () {
+  var e = env(); e.props['GEMINI_DAYOUT_gemini-3.6-flash'] = '2026-12-02'; e.queue(e.ok());
+  e.sb.gemini_('s', 'u'); assert.deepStrictEqual(e.gen(), ['gemini-3.6-flash']);
+});
+t('1日の上限：両方使い切っていれば、メインで試して上限の案内（呼び出しは最小）', function () {
+  var e = env(); e.props['GEMINI_DAYOUT_gemini-3.6-flash'] = '2026-12-03'; e.props['GEMINI_DAYOUT_gemini-3.6-flash-lite'] = '2026-12-03';
+  e.queue(e.e429(true), e.e429(true));
+  assert.throws(function () { e.sb.gemini_('s', 'u'); }, /1日/);
+  assert.ok(e.gen().length <= 2);
+});
 console.log(n + ' passed');
