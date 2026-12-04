@@ -220,8 +220,9 @@ var MealLib = (function () {
   function riceG(carbsG) { return Math.max(0, Math.round(carbsG / RICE_C_PER_G / 5) * 5); }
   // たんぱく質・脂質の「あと◯g」を食材のグラム数に換算（日本食品標準成分表2020年版（八訂）の生・可食部の目安。ホエイは一般的な80%品の目安で、商品の表示に合わせて読み替える）
   var PROTEIN_FOODS = [['ささみ', 0.24, 'g'], ['豚ヒレ', 0.222, 'g'], ['卵', 0.123, 'egg'], ['ホエイプロテイン', 0.8, 'g']];
-  var FAT_FOODS = [['豆腐（木綿）', 0.042, 'g'], ['納豆', 0.10, 'g'], ['卵', 0.102, 'egg'], ['ナッツ（アーモンド）', 0.518, 'g'], ['オイル', 1, 'g'], ['牛乳', 0.0391, 'ml']];
-  var EGG_G = 50; // 卵1個の可食部
+  var FAT_FOODS = [['豆腐（絹ごし）', 0.035, 'g'], ['納豆', 0.10, 'pack'], ['卵', 0.102, 'egg'], ['ナッツ類', 0.518, 'g'], ['オイル', 1, 'g'], ['牛乳', 0.0391, 'ml']];
+  var EGG_G = 50, NATTO_PACK_G = 45; // 卵1個の可食部／納豆1パックの正味（商品で40〜50g）
+  // ナッツ類は、アーモンドの脂質（100gあたり51.8g）を目安にしている（くるみ・カシューなど種類で違う）
   /** kind＝'protein'|'fat'、g＝あと何gか。食材ごとの「約◯g」の一覧（卵は個数も）を返す。0以下は [] */
   function foodEq(kind, g) {
     if (!(g > 0)) return [];
@@ -230,6 +231,7 @@ var MealLib = (function () {
       w = Math.max(step, Math.round(w / step) * step);
       var txt = f[0] + ' 約' + w + (f[2] === 'ml' ? 'ml' : 'g');
       if (f[2] === 'egg') { var n = Math.round(w / EGG_G * 2) / 2; txt += '（' + (n || 0.5) + '個）'; }
+      if (f[2] === 'pack') { var pk = Math.round(w / NATTO_PACK_G * 2) / 2; txt = f[0] + ' 約' + (pk || 0.5) + 'パック（' + Math.round(w) + 'g）'; }
       return txt;
     });
   }
