@@ -47,6 +47,6 @@
   var p = ML.foodEq('protein', 40).join('／');
   assert.ok(/ささみ 約165g/.test(p) && /豚ヒレ 約180g/.test(p) && /卵 約325g（6.5個）/.test(p) && /ホエイプロテイン 約50g/.test(p), p);
   var f = ML.foodEq('fat', 15).join('／');
-  assert.ok(/豆腐（絹ごし） 約430g/.test(f) && /納豆 約3.5パック（150g）/.test(f) && /ナッツ類 約30g/.test(f) && /オイル 約15g/.test(f) && !/ごま油|オリーブ/.test(f) && /牛乳 約385ml/.test(f), f);
+  assert.ok(/豆腐 約430g/.test(f) && /納豆 約3.5パック（150g）/.test(f) && /ナッツ類 約30g/.test(f) && /オイル 約15g/.test(f) && !/ごま油|オリーブ/.test(f) && /牛乳 約385ml/.test(f), f);
   console.log('ok  foodEq');
 })();
