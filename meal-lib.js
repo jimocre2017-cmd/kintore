@@ -218,6 +218,21 @@ var MealLib = (function () {
   function pastaG(carbsG) { return foodG(carbsG, PASTA_C_PER_G); }
   function focacciaPieces(carbsG) { return Math.max(0, Math.round(carbsG / FOCACCIA_C_PER_PIECE * 2) / 2); }
   function riceG(carbsG) { return Math.max(0, Math.round(carbsG / RICE_C_PER_G / 5) * 5); }
+  // たんぱく質・脂質の「あと◯g」を食材のグラム数に換算（日本食品標準成分表2020年版（八訂）の生・可食部の目安。ホエイは一般的な80%品の目安で、商品の表示に合わせて読み替える）
+  var PROTEIN_FOODS = [['ささみ', 0.24, 'g'], ['豚ヒレ', 0.222, 'g'], ['卵', 0.123, 'egg'], ['ホエイプロテイン', 0.8, 'g']];
+  var FAT_FOODS = [['豆腐（木綿）', 0.042, 'g'], ['納豆', 0.10, 'g'], ['卵', 0.102, 'egg'], ['ナッツ（アーモンド）', 0.518, 'g'], ['オリーブオイル', 1, 'g'], ['ごま油', 1, 'g'], ['牛乳', 0.0391, 'ml']];
+  var EGG_G = 50; // 卵1個の可食部
+  /** kind＝'protein'|'fat'、g＝あと何gか。食材ごとの「約◯g」の一覧（卵は個数も）を返す。0以下は [] */
+  function foodEq(kind, g) {
+    if (!(g > 0)) return [];
+    return (kind === 'protein' ? PROTEIN_FOODS : FAT_FOODS).map(function (f) {
+      var w = g / f[1], step = w >= 20 ? 5 : 1;
+      w = Math.max(step, Math.round(w / step) * step);
+      var txt = f[0] + ' 約' + w + (f[2] === 'ml' ? 'ml' : 'g');
+      if (f[2] === 'egg') { var n = Math.round(w / EGG_G * 2) / 2; txt += '（' + (n || 0.5) + '個）'; }
+      return txt;
+    });
+  }
 
   /** 「名前だけ記録」した食事（later）に、AIの見積もり結果（r＝mealEstimate の戻り値）を合わせて、保存用の記録にする */
   function fromEstimate(later, r) {
@@ -278,6 +293,6 @@ var MealLib = (function () {
     return out;
   }
 
-  return { isMark: isMark, markEntry: markEntry, suspects: suspects, DAY_MARK_NOTE: DAY_MARK_NOTE, fromEstimate: fromEstimate, dropSaved: dropSaved, carbGoals: carbGoals, withCarbs: withCarbs, riceG: riceG, pastaG: pastaG, focacciaPieces: focacciaPieces, FOCACCIA_C_PER_PIECE: FOCACCIA_C_PER_PIECE, RICE_BOWL_G: RICE_BOWL_G, r1: r1, marinade: marinade, toDays: toDays, fromDays: fromDays, dayTotal: dayTotal, lastDays: lastDays, average: average, energySplit: energySplit, pct: pct, status: status, weekStart: weekStart, weekPlan: weekPlan, advise: advise, judge: judge, weekBalance: weekBalance, morningBrief: morningBrief, TYPES: TYPES, typeOrder: typeOrder };
+  return { isMark: isMark, markEntry: markEntry, suspects: suspects, DAY_MARK_NOTE: DAY_MARK_NOTE, fromEstimate: fromEstimate, dropSaved: dropSaved, carbGoals: carbGoals, withCarbs: withCarbs, riceG: riceG, foodEq: foodEq, pastaG: pastaG, focacciaPieces: focacciaPieces, FOCACCIA_C_PER_PIECE: FOCACCIA_C_PER_PIECE, RICE_BOWL_G: RICE_BOWL_G, r1: r1, marinade: marinade, toDays: toDays, fromDays: fromDays, dayTotal: dayTotal, lastDays: lastDays, average: average, energySplit: energySplit, pct: pct, status: status, weekStart: weekStart, weekPlan: weekPlan, advise: advise, judge: judge, weekBalance: weekBalance, morningBrief: morningBrief, TYPES: TYPES, typeOrder: typeOrder };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = MealLib;

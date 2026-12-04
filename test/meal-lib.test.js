@@ -40,3 +40,13 @@
   assert.deepStrictEqual(ML.suspects([{ date: '2026/11/21', kcal: 1800 }], '2026/11/22', 0, 7), [], '最初に記録した日より前は出さない');
   console.log('ok  記録した日の数え方・記録忘れのアラート');
 })();
+(function () {
+  var ML = require('../meal-lib.js'), assert = require('assert');
+  assert.deepStrictEqual(ML.foodEq('protein', 0), []);
+  assert.deepStrictEqual(ML.foodEq('fat', -3), []);
+  var p = ML.foodEq('protein', 40).join('／');
+  assert.ok(/ささみ 約165g/.test(p) && /豚ヒレ 約180g/.test(p) && /卵 約325g（6.5個）/.test(p) && /ホエイプロテイン 約50g/.test(p), p);
+  var f = ML.foodEq('fat', 15).join('／');
+  assert.ok(/豆腐（木綿） 約355g/.test(f) && /納豆 約150g/.test(f) && /ナッツ（アーモンド） 約30g/.test(f) && /オリーブオイル 約15g/.test(f) && /ごま油 約15g/.test(f) && /牛乳 約385ml/.test(f), f);
+  console.log('ok  foodEq');
+})();
