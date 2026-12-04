@@ -465,9 +465,9 @@ function macroRow(label, v, goal, unit, lo, hi, plan, kind, key){
   } else if (tgt) {
     if (kind === 'reach') msg = st === 'over' ? '上限を超えています' : v >= tgt ? '目標に届きました' : 'あと <b>'+fmtN(tgt - v, unit)+unit+'</b> 摂ると目標';
     else msg = v > hiE ? '上限を <b>'+fmtN(v - hiE, unit)+unit+'</b> 超えています' : v > tgt ? '目標を <b>'+fmtN(v - tgt, unit)+unit+'</b> 超過（上限まであと '+fmtN(hiE - v, unit)+unit+'）' : 'あと <b>'+fmtN(tgt - v, unit)+unit+'</b> 食べられます';
-    // たんぱく質・脂質は「あと◯g」を食材のグラム数でも見せる（どれか1つで足りる目安）
+    // たんぱく質・脂質は「あと◯g」を食材のグラム数でも見せる
     var eqG = (key === 'protein' && v < tgt) ? tgt - v : (key === 'fat' && v <= tgt) ? tgt - v : (key === 'fat' && v < hiE) ? hiE - v : 0;
-    if ((key === 'protein' || key === 'fat') && eqG > 0) eq = '<div class="sub" style="font-size:12px;margin-top:2px">'+(key === 'protein' ? 'あと'+fmtN(eqG, unit)+'gは、どれか1つで' : (v <= tgt ? 'あと' : '上限まであと')+fmtN(eqG, unit)+'gは、どれか1つで')+'＝'+ML.foodEq(key, eqG).join('／')+'</div>';
+    if ((key === 'protein' || key === 'fat') && eqG > 0) eq = '<div class="sub" style="font-size:12px;margin-top:2px">'+(key === 'protein' ? 'あと'+fmtN(eqG, unit)+'g' : (v <= tgt ? 'あと' : '上限まであと')+fmtN(eqG, unit)+'g')+' ＝ '+ML.foodEq(key, eqG).join('／')+'</div>';
   }
   var zm = '';
   if (st) zm = st === 'under' ? '黄：まだ足りない（範囲内まであと '+fmtN(loE - v, unit)+unit+'）' : st === 'over' ? '赤：多すぎ（範囲の上限を '+fmtN(v - hiE, unit)+unit+' 超過）' : '緑：範囲内（上限まであと '+fmtN(hiE - v, unit)+unit+'）';
