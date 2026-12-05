@@ -748,6 +748,7 @@ function showEst(f, r){
   f.items = r.items.map(function(it){ return it.line; }).join('\n'); f.note = '確からしさ：'+r.confidence+(r.note?'　'+r.note:'');
   var box = $('fEstBox'); box.style.display = '';
   box.innerHTML = r.items.map(function(it){ return '<div class="li"><span>'+esc(it.name)+(it.amount?'<small style="color:var(--ink-3)">（'+esc(it.amount)+'）</small>':'')+'</span><span class="num">'+it.kcal+'kcal　P'+it.protein+' F'+it.fat+' C'+it.carbs+'</span></div>'; }).join('')
+    + '<div class="li" style="border-top:1px solid var(--line,#ddd);margin-top:4px;padding-top:6px;font-weight:700"><span>合計</span><span class="num">'+r.total.kcal+'kcal　たんぱく質 '+r.total.protein+'g　脂質 '+r.total.fat+'g　炭水化物 '+r.total.carbs+'g</span></div>'
     + '<div class="conf">確からしさ：<b>'+esc(r.confidence)+'</b>'+(r.note?'　'+esc(r.note):'')+'　下の数値は直せます。</div>'
     + '<div id="fQBox"></div>';
 }
