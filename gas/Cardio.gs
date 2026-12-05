@@ -5,11 +5,12 @@
  * 記録・編集・削除は id で上書き/削除するので、オフライン中の操作を何度送り直しても安全。
  */
 
-var CSH = { LOG: '有酸素ログ', COURSE: 'コース', PLACE: '地点' };
+var CSH = { LOG: '有酸素ログ', COURSE: 'コース', PLACE: '地点', STEPS: '歩数ログ' };
 var CHEAD = {
   LOG: ['ID', '日付', '種類', '記録元', '開始', '終了', '所要分', '距離km', '平均時速', '出発地', '到着地', 'コースID', 'ルート種別', '備考', '登録日時', 'ルート'],
   COURSE: ['コースID', '名前', '距離km', '出発地', '到着地', 'ルート'],
-  PLACE: ['地点ID', '地点名', '緯度', '経度']
+  PLACE: ['地点ID', '地点名', '緯度', '経度'],
+  STEPS: ['日付', '歩数', '登録日時']
 };
 var CTYPES = ['ウォーキング', 'ランニング'];
 var CSOURCES = ['GPS', '手動'];
@@ -34,6 +35,7 @@ function ensureCardio_() {
   ensure(CSH.LOG, CHEAD.LOG, [2, 5, 6, 15]);
   ensure(CSH.COURSE, CHEAD.COURSE, []);
   ensure(CSH.PLACE, CHEAD.PLACE, []);
+  ensure(CSH.STEPS, CHEAD.STEPS, [1, 3]);
   CARDIO_READY = true;
 }
 
@@ -64,7 +66,20 @@ function cardioGet() {
   var places = rows_(CSH.PLACE).filter(function (r) { return String(r[0]).trim() !== ''; }).map(function (r) {
     return { id: String(r[0]), name: String(r[1]), lat: num_(r[2]), lng: num_(r[3]) };
   });
-  return { today: today_(), logs: logs, courses: courses, places: places };
+  var steps = rows_(CSH.STEPS).filter(function (r) { return String(r[0]).trim() !== ''; }).map(function (r) { return { date: ymd_(r[0]), steps: num_(r[1]) }; });
+  return { today: today_(), logs: logs, courses: courses, places: places, steps: steps };
+}
+
+/** 歩数：[{date:'yyyy/MM/dd', steps}] を日付ごとに上書き。0 はその日の記録を消す。消費カロリーには数えない */
+function stepsSave(entries) {
+  ensureCardio_();
+  (entries || []).forEach(function (e) {
+    var date = String((e && e.date) || ''), n = Math.round(Number(e && e.steps));
+    if (!/^\d{4}\/\d{2}\/\d{2}$/.test(date)) throw new Error('日付が正しくありません');
+    if (!(n >= 0 && n <= 200000)) throw new Error('歩数は 0〜200000 で入力してください');
+    if (n === 0) cDelete_(CSH.STEPS, date);
+    else cUpsert_(CSH.STEPS, date, function () { return [date, n, Utilities.formatDate(new Date(), TZ, 'yyyy/MM/dd HH:mm:ss')]; });
+  });
 }
 
 /** 1件分のルート（長いので一覧とは別に取る） */

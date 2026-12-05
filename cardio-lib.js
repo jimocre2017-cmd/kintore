@@ -146,6 +146,19 @@ var CardioLib = (function () {
     return a;
   }
 
+  /* ---------- 歩数（週1回、歩数計のメモリーから前日〜7日前を入力する） ---------- */
+  // 今日は途中なので数えない。記録のある日だけで平均する
+  function stepsAvg(steps, from, to) {
+    var sum = 0, n = 0;
+    (steps || []).forEach(function (s) { if (s.date >= from && s.date <= to && s.steps > 0) { sum += s.steps; n++; } });
+    return { avg: n ? Math.round(sum / n) : null, days: n };
+  }
+  function stepsSummary(steps, logs, today) {
+    var from = addDays(today, -7), to = addDays(today, -1);
+    var cur = stepsAvg(steps, from, to), prev = stepsAvg(steps, addDays(today, -14), addDays(today, -8));
+    return { from: from, to: to, avg: cur.avg, days: cur.days, prevAvg: prev.avg, prevDays: prev.days, cardioDays: aggregate(logs, from, to).days };
+  }
+
   /* ---------- ルート ---------- */
   // 座標列 [[lat,lng],...] ⇔ エンコード済みポリライン（小数5桁）
   function encodePolyline(pts) {
@@ -212,7 +225,7 @@ var CardioLib = (function () {
   return {
     toDays: toDays, fromDays: fromDays, addDays: addDays, dow: dow, daysInMonth: daysInMonth,
     validHm: validHm, minsBetween: minsBetween, avgSpeed: avgSpeed, fmtDur: fmtDur, fmtClock: fmtClock,
-    streakInfo: streakInfo, monthMap: monthMap, periodRange: periodRange, aggregate: aggregate,
+    streakInfo: streakInfo, stepsAvg: stepsAvg, stepsSummary: stepsSummary, monthMap: monthMap, periodRange: periodRange, aggregate: aggregate,
     metOf: metOf, kcalOf: kcalOf, kcalSum: kcalSum,
     encodePolyline: encodePolyline, decodePolyline: decodePolyline, haversine: haversine, routeKm: routeKm, thinRoute: thinRoute,
     r1: r1, r2: r2, p2: p2

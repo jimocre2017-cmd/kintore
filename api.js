@@ -319,7 +319,7 @@ var KT = (function () {
   }
 
   /* ---------- 有酸素：端末のデータ＋送信待ちの操作を重ねた表示用データ ---------- */
-  var CARDIO_OPS = { cardioSave: 1, cardioDelete: 1, cardioPlace: 1, cardioPlaceDel: 1, cardioCourse: 1, cardioCourseDel: 1 };
+  var CARDIO_OPS = { cardioSave: 1, cardioDelete: 1, cardioPlace: 1, cardioPlaceDel: 1, cardioCourse: 1, cardioCourseDel: 1, stepsSave: 1 };
   function upsertById(arr, item) {
     for (var i = 0; i < arr.length; i++) if (arr[i].id === item.id) { arr[i] = item; return; }
     arr.push(item);
@@ -338,10 +338,19 @@ var KT = (function () {
     else if (op.type === 'cardioPlaceDel') removeById(v.places, op.id);
     else if (op.type === 'cardioCourse') upsertById(v.courses, clone(op.course));
     else if (op.type === 'cardioCourseDel') removeById(v.courses, op.id);
+    else if (op.type === 'stepsSave') {
+      v.steps = v.steps || [];
+      op.entries.forEach(function (e) {
+        v.steps = v.steps.filter(function (x) { return x.date !== e.date; });
+        if (e.steps > 0) v.steps.push({ date: e.date, steps: e.steps });
+      });
+    }
   }
   function cardioLocal() {
     var v = clone(LS.get('kt_cardio', null) || { today: today(), logs: [], courses: [], places: [] });
     v.today = today();
+    // 取得済みのデータに歩数が無い＝サーバー側（Apps Script）がまだ古い
+    v.stepsUnsupported = !!LS.get('kt_cardio', null) && !LS.get('kt_cardio', null).steps;
     queue().forEach(function (op) { if (CARDIO_OPS[op.type]) cardioApplyOp(v, op, true); });
     v.logs.sort(function (a, b) { return a.date === b.date ? ((a.start || '') < (b.start || '') ? 1 : -1) : (a.date < b.date ? 1 : -1); });
     return v;
@@ -518,6 +527,7 @@ var KT = (function () {
       course = clone(course); course.id = course.id || uuid();
       return cardioEnqueue({ qid: uuid(), type: 'cardioCourse', course: course });
     },
+    stepsSave: function (entries) { return cardioEnqueue({ qid: uuid(), type: 'stepsSave', entries: entries }); },
     cardioDeleteCourse: function (id) { return cardioEnqueue({ qid: uuid(), type: 'cardioCourseDel', id: id }); },
 
     /* 体組成 */

@@ -167,11 +167,20 @@ header .sp{margin-left:auto}
   </section>
   <section class="card rec" id="rec" style="display:none"></section>
   <section class="card" id="rmCard" style="display:none"></section>
+  <section class="card" id="stepCard" style="display:none"></section>
   <section class="card" id="calCard"><div class="loading">読み込み中…</div></section>
   <section class="card" id="anCard"></section>
   <section class="card hist" id="histCard"></section>
   <section class="card"><button class="btn" style="width:100%" id="mgrBtn">地点・コースの管理</button></section>
 </div>
+
+<!-- 歩数 -->
+<div class="modal" id="stepModal"><div class="box">
+  <h2><span>歩数を入力</span><button class="x" id="sClose" aria-label="閉じる">✕</button></h2>
+  <div class="note" style="margin-bottom:10px">歩数計のメモリー（▼）の「1〜7日前」を順に入力します。空欄は変更しません。0 を入れるとその日の記録を消します。</div>
+  <div id="sRows"></div>
+  <div class="mbtns"><button class="btn" id="sCancel">キャンセル</button><button class="btn primary" id="sSave">保存</button></div>
+</div></div>
 
 <!-- 追加・編集 -->
 <div class="modal" id="formModal"><div class="box">
@@ -254,7 +263,7 @@ function render(){
   if (!S.cal) S.cal = { y: +dt[0], m: +dt[1] };
   if (!S.an.anchor) S.an.anchor = d.today;
   // 1つの描画が失敗しても、ほかの部分（履歴・カレンダーなど）を止めない
-  [renderMsg, renderStats, renderRm, renderCal, renderAn, renderHist].forEach(function(fn){ try { fn(); } catch (e) { if (window.console) console.error('render', fn.name, e); } });
+  [renderMsg, renderStats, renderRm, renderSteps, renderCal, renderAn, renderHist].forEach(function(fn){ try { fn(); } catch (e) { if (window.console) console.error('render', fn.name, e); } });
 }
 /* マスタープランの有酸素：第1期＝時速の範囲を守れているか／第2期＝週の回数。期は計画画面での選択（据え置き・進む）に従う */
 function rmCtx(d){
@@ -280,11 +289,54 @@ function renderRm(){
   }
   el.innerHTML = h; el.style.display = '';
 }
+/* ---- 歩数 ---- */
+function fmtNum(n){ return Number(n).toLocaleString('ja-JP'); }
+function renderSteps(){
+  var el = $('stepCard'), d = S.data;
+  var s = CL.stepsSummary(d.steps, d.logs, d.today);
+  var h = '<h3>歩数（前日までの7日間）</h3>';
+  if (d.stepsUnsupported) h += '<div class="empty">歩数の保存には、サーバー側（Apps Script）の更新が必要です。</div>';
+  else {
+    h += '<div class="kv num"><div><b>'+(s.avg==null?'—':fmtNum(s.avg)+' 歩')+'</b><span>1日平均（'+s.days+'/7日）</span></div>'
+      + '<div><b>'+(s.prevAvg==null?'—':fmtNum(s.prevAvg)+' 歩')+'</b><span>その前の7日（'+s.prevDays+'/7日）</span></div>'
+      + '<div><b>'+s.cardioDays+' 日</b><span>有酸素をした日</span></div></div>'
+      + '<button class="btn" style="width:100%;margin-top:10px" id="stepBtn">＋ 歩数をまとめて入力</button>'
+      + '<div style="font-size:12px;color:var(--ink-3);margin-top:6px">活動量を見るための数字です。消費カロリーには合計しません。</div>';
+  }
+  el.innerHTML = h; el.style.display = '';
+  if ($('stepBtn')) $('stepBtn').onclick = openSteps;
+}
+function openSteps(){
+  var d = S.data, have = {}, h = '', i;
+  (d.steps || []).forEach(function(x){ have[x.date] = x.steps; });
+  for (i = 1; i <= 7; i++) {
+    var ds = CL.addDays(d.today, -i);
+    h += '<div class="f"><label>'+i+'日前　'+mdw(ds)+'</label><input type="number" inputmode="numeric" min="0" max="200000" step="1" data-d="'+ds+'" value="'+(have[ds] || '')+'"></div>';
+  }
+  $('sRows').innerHTML = h;
+  $('stepModal').classList.add('open');
+}
+function closeSteps(){ $('stepModal').classList.remove('open'); }
+$('sClose').onclick = closeSteps; $('sCancel').onclick = closeSteps;
+$('sSave').onclick = function(){
+  var entries = [], bad = false;
+  Array.prototype.forEach.call($('sRows').querySelectorAll('input'), function(el){
+    if (el.validity && el.validity.badInput) bad = true;
+    if (el.value === '') return;
+    var n = Number(el.value);
+    if (!(n >= 0 && n <= 200000 && Math.floor(n) === n)) bad = true;
+    entries.push({ date: el.getAttribute('data-d'), steps: n });
+  });
+  if (bad) { toast('歩数は 0〜200000 の整数で入力してください', true); return; }
+  if (!entries.length) { closeSteps(); return; }
+  KT.call('stepsSave', entries).then(function(v){ S.data = v; closeSteps(); render(); toast('歩数を保存しました'); }, function(e){ toast(e.message, true); });
+};
+
 function renderMsg(){
   var h = '';
   if (S.loadErr) h += '<div class="banner">'+esc(S.loadErr)+'</div>';
   else if (S.loading) h += '<div class="banner">最新の記録を読み込み中です…（そのまま手動追加もできます）</div>';
-  var fl = KT.failed().filter(function(o){ return /^cardio/.test(o.type); });
+  var fl = KT.failed().filter(function(o){ return /^(cardio|steps)/.test(o.type); });
   if (fl.length) h += '<div class="banner">送信できなかった記録があります（'+fl.length+'件）。右上の同期ボタンから確認できます。</div>';
   $('msg').innerHTML = h;
 }
