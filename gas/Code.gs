@@ -855,6 +855,7 @@ function syncOps(ops) {
       // 有酸素（Cardio.gs）
       else if (op.type === 'cardioSave') cardioSave(op.entry);
       else if (op.type === 'cardioDelete') cardioDelete(op.id);
+      else if (op.type === 'stepsSave') stepsSave(op.entries);
       else if (op.type === 'cardioPlace') cardioSavePlace(op.place);
       else if (op.type === 'cardioPlaceDel') cardioDeletePlace(op.id);
       else if (op.type === 'cardioCourse') cardioSaveCourse(op.course);
