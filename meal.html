@@ -687,6 +687,8 @@ function guessType(date){
   var t = ['朝食','昼食','夕食'].filter(function(x){ return !have[x]; })[0];
   return t || '間食';
 }
+function numsKey(){ return ['fKcal','fP','fF','fC'].map(function(i){ return $(i).value; }).join('|'); }
+function markEst(f){ f.estText = $('fText').value.trim(); f.estNums = numsKey(); } // 見積もり（または登録済み品目）の時点の文章と数値
 function openForm(id, lt){
   var d = S.data, ex = id ? d.logs.filter(function(l){ return l.id === id; })[0] : null;
   lt = lt || null; // 分析待ち（名前だけ記録）の食事を開くとき
@@ -698,7 +700,7 @@ function openForm(id, lt){
   $('fLaterRow').style.display = ex ? 'none' : ''; $('fLater').textContent = lt ? '📝 名前を更新して、分析待ちに戻す' : '📝 名前だけ保存（あとでAIが分析）';
   function set(i, v){ $(i).value = v == null || (v === 0 && !ex) ? '' : v; }
   set('fKcal', ex && ex.kcal); set('fP', ex && ex.protein); set('fF', ex && ex.fat); set('fC', ex && ex.carbs);
-  setType(S.form.type);
+  setType(S.form.type); markEst(S.form);
   var box = $('fEstBox');
   if (ex && ex.items) { box.style.display = ''; box.innerHTML = '<b>前回の見積もり</b><div style="white-space:pre-wrap">'+esc(ex.items)+'</div>'+(ex.note?'<div class="conf">'+esc(ex.note)+'</div>':''); }
   else { box.style.display = 'none'; box.innerHTML = ''; }
@@ -745,7 +747,7 @@ $('fClose').onclick = closeForm;
 function showEst(f, r){
   f.base = null; f.foodId = null; $('fMulBox').style.display = 'none'; renderFoodChips();
   $('fKcal').value = r.total.kcal; $('fP').value = r.total.protein; $('fF').value = r.total.fat; $('fC').value = r.total.carbs;
-  f.items = r.items.map(function(it){ return it.line; }).join('\n'); f.note = '確からしさ：'+r.confidence+(r.note?'　'+r.note:'');
+  f.items = r.items.map(function(it){ return it.line; }).join('\n'); f.note = '確からしさ：'+r.confidence+(r.note?'　'+r.note:''); markEst(f);
   var box = $('fEstBox'); box.style.display = '';
   box.innerHTML = r.items.map(function(it){ return '<div class="li"><span>'+esc(it.name)+(it.amount?'<small style="color:var(--ink-3)">（'+esc(it.amount)+'）</small>':'')+'</span><span class="num">'+it.kcal+'kcal　P'+it.protein+' F'+it.fat+' C'+it.carbs+'</span></div>'; }).join('')
     + '<div class="li" style="border-top:1px solid var(--line,#ddd);margin-top:4px;padding-top:6px;font-weight:700"><span>合計</span><span class="num">'+r.total.kcal+'kcal　たんぱく質 '+r.total.protein+'g　脂質 '+r.total.fat+'g　炭水化物 '+r.total.carbs+'g</span></div>'
@@ -835,6 +837,10 @@ $('fSave').onclick = function(){
   if (!e.date) { toast('日付を入力してください', true); return; }
   if (!e.text && !e.kcal) { toast('食べたものかカロリーを入力してください', true); return; }
   var noNums = !e.kcal && !e.protein && !e.fat && !e.carbs;
+  // 見積もったあとで文章だけ書き足した（数値は触っていない）まま保存すると、数値が前のままになるので、見積もり直しを勧める
+  if (e.text && !noNums && !isOffline() && f.estText != null && e.text !== f.estText && numsKey() === f.estNums) {
+    if (confirm('食べたものの内容が変わっていますが、数値は前の見積もりのままです。\n\nOK＝AIで見積もり直す（確認してから保存）\nキャンセル＝数値はそのまま保存')) { $('fEst').onclick(); return; }
+  }
   if (e.text && noNums && !f.edit && (isOffline() || f.laterId)) { saveAsLater(f.laterId && !isOffline() ? 'keep' : 'offline'); return; } // オフライン（または分析待ちのまま）なら、確認なしで名前だけ保存
   if (e.text && !e.kcal && !f.edit) { if (!confirm('カロリーが未入力です。AIで見積もらずに保存しますか？')) return; }
   var chk = [['kcal','カロリー',6000],['protein','たんぱく質',500],['fat','脂質',500],['carbs','炭水化物',1000]];
@@ -892,7 +898,7 @@ function fillFromFood(mul){
   function r(v, d){ var k = Math.pow(10, d); return Math.round(v * mul * k) / k; }
   $('fKcal').value = Math.round(x.kcal * mul); $('fP').value = r(x.protein,1); $('fF').value = r(x.fat,1); $('fC').value = r(x.carbs,1);
   $('fText').value = x.name + (mul !== 1 ? '（×'+mul+'）' : '');
-  f.items = x.items || ''; f.note = '登録済みの品目「'+x.name+'」'+(mul !== 1 ? '×'+mul : '');
+  f.items = x.items || ''; f.note = '登録済みの品目「'+x.name+'」'+(mul !== 1 ? '×'+mul : ''); markEst(f);
   var box = $('fEstBox');
   if (f.items) { box.style.display = ''; box.innerHTML = '<b>品目の内訳（1回分）</b><div style="white-space:pre-wrap">'+esc(f.items)+'</div>'+(x.text?'<div class="conf">'+esc(x.text)+'</div>':''); }
   else if (x.text) { box.style.display = ''; box.innerHTML = '<b>内容</b><div style="white-space:pre-wrap">'+esc(x.text)+'</div>'; }
