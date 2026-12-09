@@ -655,7 +655,7 @@ $('fTags').onclick = function(e){
 function openForm(id, date){
   var d = S.data, ex = id ? (d.entries||[]).filter(function(e){ return e.id === id; })[0] : null;
   var dt = ex ? ex.date : (date || d.today);
-  S.form = { id: ex ? ex.id : '', edit: !!ex, tags: ex ? (ex.tags||[]).slice() : [] };
+  S.form = { id: ex ? ex.id : '', edit: !!ex, tags: ex ? (ex.tags||[]).slice() : BL.defaultTags(nowHM(), dt === d.today) };
   $('fExclude').checked = !!(ex && ex.exclude);
   $('fTitle').textContent = ex ? mdw(ex.date)+(ex.time?' '+ex.time:'')+' の測定を編集' : '測定を記録';
   $('fDate').value = toInputDate(dt);
@@ -687,6 +687,13 @@ $('fSave').onclick = function(){
   }
   if (e.bmi === '' && e.weight !== '' && e.height !== '') e.bmi = BL.bmi(e.weight, e.height);
   ['weight','fat','muscle','bmi','bmr','visceral','waist','sleep','height'].forEach(function(k){ e[k] = e[k] === '' ? null : e[k]; });
+  // 測り間違いの疑い・条件の空欄は、保存前に一度だけ確認する（キャンセル＝入力に戻る）
+  var warns = BL.checkEntry(e, (S.data && S.data.entries) || []);
+  for (var j = 0; j < warns.length; j++) {
+    var w = warns[j];
+    if (w.code === 'waistJump' && !confirm(w.text + '\n\nOK＝このまま保存 ／ キャンセル＝測り直す')) { $('fWaist').focus(); $('fWaist').select(); return; }
+    if (w.code === 'noTags' && !confirm(w.text + '\n\nOK＝空欄のまま保存 ／ キャンセル＝タイミングを選ぶ')) { $('fTags').scrollIntoView({ block: 'center' }); return; }
+  }
   KT.call('bodySave', e).then(function(r){ S.data = r; S.day = date; closeForm(); render(); toast('保存しました'); S.now = null; renderNow(); if (window.KTAdvice) setTimeout(function(){ KTAdvice.check(true); }, 600); }, function(er){ toast(er.message, true); });
 };
 $('fDel').onclick = function(){

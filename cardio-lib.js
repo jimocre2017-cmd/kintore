@@ -60,15 +60,56 @@ var CardioLib = (function () {
     }
     return t[t.length - 1][1];
   }
-  // l = {type, km, mins}、weight = 体重kg、st = 設定（無ければ既定値）。整数kcal
+  /* ---- 歩き＋ジョグの組み合わせ（種類「ウォーク＆ジョグ」） ----
+   * 1回の中で歩きとジョグを混ぜた記録を、歩きの部分とジョグの部分に分けて、それぞれのMETで足す。
+   *  ・ジョグの時間（jogMin）が入っていれば：ジョグ＝既定のジョグ時速（kcal_ランニング既定時速）で jogMin 分、残りを歩き
+   *  ・入っていなければ推定：平均時速を「歩き（kcal_ウォーク＆ジョグ歩き時速）とジョグ（kcal_ランニング既定時速）の混ぜ合わせ」とみなし、
+   *    時間の割合を逆算する（例：歩き5.0・ジョグ8.0で平均6.1km/h → 約37%の時間がジョグ）
+   *  ・「ランニング」でも平均時速が6.4km/h未満は、走り続けたとは考えにくいので同じ推定で計算する
+   * 返り値：{walkMin, walkKm, jogMin, jogKm, estimated}（距離・時間が無い時は null） */
+  var MIX = 'ウォーク＆ジョグ', RUN_MIN_KMH = 6.4;
+  function isMix(l, st) {
+    if (l.type === MIX) return true;
+    if (l.type !== 'ランニング') return false;
+    var km = Number(l.km) || 0, mins = Number(l.mins) || 0;
+    return km > 0 && mins > 0 && km / (mins / 60) < RUN_MIN_KMH;
+  }
+  function mixSplit(l, st) {
+    var vw = Number(st && st['kcal_ウォーク＆ジョグ歩き時速']) || 5.0, vj = Number(st && st['kcal_ランニング既定時速']) || 8;
+    var km = Number(l.km) || 0, mins = Number(l.mins) || 0;
+    if (mins <= 0 && km > 0) mins = km / vw * 60;
+    if (mins <= 0) return null;
+    if (km <= 0) km = vw * mins / 60;
+    var jm = Number(l.jogMin) || 0, avg = km / (mins / 60);
+    if (jm >= mins) return { walkMin: 0, walkKm: 0, jogMin: mins, jogKm: km, estimated: false };
+    if (jm > 0) {
+      var jk = Math.min(km * 0.95, vj * jm / 60), wk = km - jk, wm = mins - jm, ws = wk / (wm / 60);
+      if (ws >= 2.4 && ws <= 7.2) return { walkMin: wm, walkKm: wk, jogMin: jm, jogKm: jk, estimated: false };
+      // 入力どおりだと歩きの速さがあり得ない値になる時は、平均時速からの推定に切り替える
+    }
+    if (avg <= vw) return { walkMin: mins, walkKm: km, jogMin: 0, jogKm: 0, estimated: true };
+    if (avg >= vj) return { walkMin: 0, walkKm: 0, jogMin: mins, jogKm: km, estimated: true };
+    var f = (avg - vw) / (vj - vw), jmE = mins * f;
+    return { walkMin: mins - jmE, walkKm: vw * (mins - jmE) / 60, jogMin: jmE, jogKm: vj * jmE / 60, estimated: true };
+  }
+  // l = {type, km, mins, jogMin}、weight = 体重kg、st = 設定（無ければ既定値）。整数kcal
   function kcalOf(l, weight, st) {
+    var w = Number(weight) || 65;
+    if (isMix(l, st)) {
+      var sp = mixSplit(l, st);
+      if (!sp) return 0;
+      var k = 0;
+      if (sp.walkMin > 0) k += metOf('ウォーキング', sp.walkKm / (sp.walkMin / 60)) * w * sp.walkMin / 60;
+      if (sp.jogMin > 0) k += metOf('ランニング', sp.jogKm / (sp.jogMin / 60)) * w * sp.jogMin / 60;
+      return Math.round(k);
+    }
     var run = l.type === 'ランニング';
     var def = Number(st && st[run ? 'kcal_ランニング既定時速' : 'kcal_ウォーキング既定時速']) || (run ? 8 : 4.8);
     var km = Number(l.km) || 0, mins = Number(l.mins) || 0;
     if (mins <= 0 && km > 0) mins = km / def * 60;
     if (mins <= 0) return 0;
     var speed = km > 0 ? km / (mins / 60) : def;
-    return Math.round(metOf(l.type, speed) * (Number(weight) || 65) * mins / 60);
+    return Math.round(metOf(l.type, speed) * w * mins / 60);
   }
   // 期間(from〜to)の合計
   function kcalSum(logs, from, to, weight, st) {
@@ -127,15 +168,15 @@ var CardioLib = (function () {
     return { from: y + '/01/01', to: y + '/12/31' };
   }
   function aggregate(logs, from, to) {
-    var a = { count: 0, km: 0, mins: 0, days: 0, walk: { count: 0, km: 0 }, run: { count: 0, km: 0 } }, seen = {};
+    var a = { count: 0, km: 0, mins: 0, days: 0, walk: { count: 0, km: 0 }, run: { count: 0, km: 0 }, mix: { count: 0, km: 0 } }, seen = {};
     (logs || []).forEach(function (l) {
       if (!l.date || l.date < from || l.date > to) return;
       a.count++; a.km += Number(l.km) || 0; a.mins += Number(l.mins) || 0;
       if (!seen[l.date]) { seen[l.date] = true; a.days++; }
-      var t = l.type === 'ランニング' ? a.run : a.walk;
+      var t = l.type === 'ランニング' ? a.run : l.type === MIX ? a.mix : a.walk;
       t.count++; t.km += Number(l.km) || 0;
     });
-    a.km = r2(a.km); a.walk.km = r2(a.walk.km); a.run.km = r2(a.run.km);
+    a.km = r2(a.km); a.walk.km = r2(a.walk.km); a.run.km = r2(a.run.km); a.mix.km = r2(a.mix.km);
     // 全体の平均時速は「距離も時間もある記録」だけで出す（片方欠けた記録が平均を下げないように）
     var k = 0, mn = 0;
     (logs || []).forEach(function (l) {
@@ -226,7 +267,7 @@ var CardioLib = (function () {
     toDays: toDays, fromDays: fromDays, addDays: addDays, dow: dow, daysInMonth: daysInMonth,
     validHm: validHm, minsBetween: minsBetween, avgSpeed: avgSpeed, fmtDur: fmtDur, fmtClock: fmtClock,
     streakInfo: streakInfo, stepsAvg: stepsAvg, stepsSummary: stepsSummary, monthMap: monthMap, periodRange: periodRange, aggregate: aggregate,
-    metOf: metOf, kcalOf: kcalOf, kcalSum: kcalSum,
+    MIX: MIX, isMix: isMix, mixSplit: mixSplit, metOf: metOf, kcalOf: kcalOf, kcalSum: kcalSum,
     encodePolyline: encodePolyline, decodePolyline: decodePolyline, haversine: haversine, routeKm: routeKm, thinRoute: thinRoute,
     r1: r1, r2: r2, p2: p2
   };

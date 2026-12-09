@@ -183,6 +183,34 @@ var BodyLib = (function () {
     return { code: code, text: text, weight: w, fat: f, waist: c };
   }
 
-  return { waistHeight: waistHeight, weeklyTrend: weeklyTrend, trendVerdict: trendVerdict, TAGS: TAGS, daily: daily, sortEntries: sortEntries, intraday: intraday, compare: compare, r1: r1, toDays: toDays, fromDays: fromDays, bmi: bmi, composition: composition, goalPlan: goalPlan, series: series, change: change, streak: streak };
+  /* ---- 保存前のチェック（測り間違いの疑い・条件の空欄） ----
+   * ウエストは週1回の値が判断の柱（3指標）なので、1回の測り間違いがトレンドを大きく動かす。
+   * 体脂肪が週1%減っても、ウエストが1週間で2cm以上動くことはまず無いため、前回（別の日）から WAIST_JUMP cm 以上動いたら測り直しを促す。
+   * e＝これから保存する測定、entries＝既存の測定（日内の個別記録）。返り値＝[{code, text}]（空なら問題なし） */
+  var WAIST_JUMP = 2;
+  function checkEntry(e, entries) {
+    var out = [];
+    if (e && e.waist != null && e.waist !== '') {
+      var prev = null;
+      (entries || []).forEach(function (x) {
+        if (!x || x.exclude || x.waist == null || x.id === e.id || x.date >= e.date) return;
+        if (!prev || x.date > prev.date || (x.date === prev.date && (x.time || '') > (prev.time || ''))) prev = x;
+      });
+      if (prev) {
+        var d = r1(Number(e.waist) - Number(prev.waist));
+        if (Math.abs(d) >= WAIST_JUMP) out.push({ code: 'waistJump', diff: d, prev: prev,
+          text: 'ウエストが前回（' + prev.date.slice(5) + '：' + prev.waist + 'cm）から' + (d > 0 ? '+' : '') + d + 'cm動いています。1週間でここまで変わることはまず無いので、測り間違いの可能性があります。おへその高さ・息を軽く吐いた状態・メジャーを締めすぎない、の3点をそろえてもう一度測ってください。' });
+      }
+    }
+    if (e && !(e.tags || []).length) out.push({ code: 'noTags', text: '測定のタイミング（起床後・食事後など）が空欄です。条件がそろわないと平均やトレンドがぶれます。' });
+    return out;
+  }
+  // 新しい測定の既定タグ：4〜11時台に今日の分を測るなら「起床後」を最初から選んでおく（違えば外せばよい）
+  function defaultTags(hm, isToday) {
+    var h = Number(String(hm || '').split(':')[0]);
+    return isToday && h >= 4 && h <= 11 ? ['起床後'] : [];
+  }
+
+  return { checkEntry: checkEntry, defaultTags: defaultTags, WAIST_JUMP: WAIST_JUMP, waistHeight: waistHeight, weeklyTrend: weeklyTrend, trendVerdict: trendVerdict, TAGS: TAGS, daily: daily, sortEntries: sortEntries, intraday: intraday, compare: compare, r1: r1, toDays: toDays, fromDays: fromDays, bmi: bmi, composition: composition, goalPlan: goalPlan, series: series, change: change, streak: streak };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = BodyLib;

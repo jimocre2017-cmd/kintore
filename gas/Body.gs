@@ -210,7 +210,7 @@ function bodyTest() {
 /**
  * 目標の体脂肪率に向けた試算（AIは計算せず、この数値を引用する）
  * 除脂肪体重を維持して脂肪だけ落とす前提。脂肪1kg≒7200kcal。
- * 有酸素の消費は純消費の概算：ウォーキング 0.63kcal/kg/km、ランニング 1.0kcal/kg/km
+ * 有酸素の消費は純消費の概算：ウォーキング 0.63kcal/kg/km、ランニング 1.0kcal/kg/km（ウォーク＆ジョグは歩きとジョグの距離で按分）
  */
 function bodyPlan_(latest, today, logs) {
   var goal = goalFat_();
@@ -237,7 +237,9 @@ function bodyPlan_(latest, today, logs) {
     var from = addDays_(today, -27);
     cardioGet().logs.forEach(function (l) {
       if (l.date >= from && l.date <= today && l.km) {
-        perDay += l.km * w * (l.type === 'ランニング' ? 1.0 : 0.63);
+        // ウォーク＆ジョグ（と平均6.4km/h未満のランニング）は、歩きとジョグの距離で按分する
+        if (typeof cardioIsMix_ === 'function' && cardioIsMix_(l)) { var sp = cardioMixSplit_(l, null); perDay += sp ? (sp.walkKm * 0.63 + sp.jogKm * 1.0) * w : l.km * w * 0.63; }
+        else perDay += l.km * w * (l.type === 'ランニング' ? 1.0 : 0.63);
         sessions++; km28 += l.km;
       }
     });
