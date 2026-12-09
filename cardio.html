@@ -55,7 +55,7 @@ header .sp{margin-left:auto}
 .stat span{font-size:12px;color:var(--ink-3)}
 .stat.hot b{color:var(--good)} .stat.cold b{color:var(--danger)}
 
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 .actions .wide{grid-column:1/-1}
 .btn{min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);font-weight:700;padding:0 14px}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
@@ -127,9 +127,9 @@ header .sp{margin-left:auto}
 .f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .f3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 .seg{display:flex;gap:8px}
-.seg button{flex:1;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font-weight:700}
+.seg button{flex:1;min-width:0;height:46px;font-size:13px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font-weight:700}
 .seg button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.preview{font-size:14px;background:var(--accent-soft);border-radius:10px;padding:8px 12px;margin-bottom:12px}
+.preview{white-space:pre-line;font-size:14px;background:var(--accent-soft);border-radius:10px;padding:8px 12px;margin-bottom:12px}
 .mbtns{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:6px}
 .dgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
 .dgrid div{background:var(--surface-2);border-radius:10px;padding:8px 10px}
@@ -162,6 +162,7 @@ header .sp{margin-left:auto}
   <section class="stats" id="stats"></section>
   <section class="actions" id="actions">
     <button class="btn primary" id="gpsWalk">🚶 歩く（GPS記録）</button>
+    <button class="btn primary" id="gpsMix">🚶🏃 歩く＋走る（GPS）</button>
     <button class="btn primary" id="gpsRun">🏃 走る（GPS記録）</button>
     <button class="btn wide" id="manBtn">＋ 手動で追加（持ち歩けなかった時など）</button>
   </section>
@@ -186,7 +187,8 @@ header .sp{margin-left:auto}
 <div class="modal" id="formModal"><div class="box">
   <h2><span id="fTitle">手動で追加</span><button class="x" id="fClose" aria-label="閉じる">✕</button></h2>
   <div class="f"><label>日付</label><input type="date" id="fDate"></div>
-  <div class="f"><label>種類</label><div class="seg" id="fType"><button data-v="ウォーキング">🚶 ウォーキング</button><button data-v="ランニング">🏃 ランニング</button></div></div>
+  <div class="f"><label>種類</label><div class="seg" id="fType"><button data-v="ウォーキング">🚶 ウォーキング</button><button data-v="ウォーク＆ジョグ">🚶🏃 ウォーク＆ジョグ</button><button data-v="ランニング">🏃 ランニング</button></div></div>
+  <div class="f" id="fJogBox" style="display:none"><label>うちジョグ（分）</label><input type="number" id="fJog" inputmode="numeric" min="0" max="1440" step="1" placeholder="分からなければ空欄でOK"><div class="hint">空欄なら、平均時速から「歩き5km/h＋ジョグ8km/h」の組み合わせとして、ジョグの時間を推定して消費カロリーを出します（時速は設定シートで変更可）。</div></div>
   <div class="f3">
     <div class="f"><label>開始</label><input type="time" id="fStart"></div>
     <div class="f"><label>終了</label><input type="time" id="fEnd"></div>
@@ -250,7 +252,7 @@ function mdw(s){ var p = s.split('/'); return (+p[1])+'/'+(+p[2])+'（'+dowLbl(s
 function toInputDate(s){ return s.replace(/\//g,'-'); }
 function fromInputDate(s){ return s.replace(/-/g,'/'); }
 function fmtKm(n){ n = Number(n)||0; return (Math.round(n*100)/100).toLocaleString('ja-JP'); }
-function typeIcon(t){ return t === 'ランニング' ? '🏃' : '🚶'; }
+function typeIcon(t){ return t === 'ランニング' ? '🏃' : t === 'ウォーク＆ジョグ' ? '🚶🏃' : '🚶'; }
 
 var S = { data: null, cal: null, an: { type: 'day', anchor: null }, histN: 30, form: null, rec: null, detail: null, loadErr: null };
 
@@ -425,7 +427,8 @@ function renderAn(){
   AN_TABS.forEach(function(t){ h += '<button data-t="'+t[0]+'" class="'+(t[0]===type?'on':'')+'">'+t[1]+'</button>'; });
   h += '</div><div class="anhead"><button class="iconbtn" id="anPrev" aria-label="前">◀</button><b>'+esc(anLabel(type, S.an.anchor, r))+'</b><button class="iconbtn" id="anNext" aria-label="次">▶</button></div>';
   h += '<div class="kv num"><div><b>'+fmtKm(ag.km)+' km</b><span>距離</span></div><div><b>'+ag.count+' 回</b><span>回数（'+ag.days+'日）</span></div><div><b>'+(ag.avg==null?'—':ag.avg+' km/h')+'</b><span>平均時速</span></div>'
-    + '<div><b>'+CL.fmtDur(ag.mins)+'</b><span>合計時間</span></div><div><b>🚶 '+fmtKm(ag.walk.km)+' km</b><span>ウォーキング '+ag.walk.count+'回</span></div><div><b>🏃 '+fmtKm(ag.run.km)+' km</b><span>ランニング '+ag.run.count+'回</span></div></div>';
+    + '<div><b>'+CL.fmtDur(ag.mins)+'</b><span>合計時間</span></div><div><b>🚶 '+fmtKm(ag.walk.km)+' km</b><span>ウォーキング '+ag.walk.count+'回</span></div><div><b>🏃 '+fmtKm(ag.run.km)+' km</b><span>ランニング '+ag.run.count+'回</span></div>'
+    + (ag.mix.count ? '<div><b>🚶🏃 '+fmtKm(ag.mix.km)+' km</b><span>ウォーク＆ジョグ '+ag.mix.count+'回</span></div>' : '') + '</div>';
   var bs = anBuckets(type, r, d.logs);
   if (bs.length) {
     var mx = bs.reduce(function(a,b){ return Math.max(a,b.km); }, 0) || 1;
@@ -505,6 +508,7 @@ function openDetail(id){
   var h = '<div class="dgrid num"><div><b>'+(l.km>0?fmtKm(l.km)+' km':'—')+'</b><span>距離</span></div>'
     + '<div><b>'+(l.mins>0?CL.fmtDur(l.mins):'—')+'</b><span>'+esc(l.start ? l.start+(l.end?'〜'+l.end:'') : '所要時間')+'</span></div>'
     + '<div><b>'+(l.avg!=null?l.avg+' km/h':'—')+'</b><span>平均時速</span></div></div>';
+  if (CL.isMix(l)) { var sx = CL.mixSplit(l, S.data && S.data.kcalSt); if (sx) h += '<p style="margin:0 0 12px">🚶 歩き '+Math.round(sx.walkMin)+'分 ／ 🏃 ジョグ '+Math.round(sx.jogMin)+'分'+(sx.estimated ? '（平均時速からの推定）' : '')+'</p>'; }
   if (l.from || l.to) h += '<p style="margin:0 0 12px">📍 '+esc(l.from||'?')+' → '+esc(l.to||'?')+'</p>';
   h += '<div id="dMap">'+(l.hasRoute ? '<div class="loading">ルートを読み込み中…</div>' : '')+'</div>';
   if (l.memo) h += '<p style="white-space:pre-wrap;margin:0 0 12px">'+esc(l.memo)+'</p>';
@@ -567,6 +571,7 @@ function openForm(o){
   $('fMins').value = l ? (l.mins || '') : (g ? g.mins : '');
   $('fKm').value = l ? (l.km || '') : (g ? g.km : '');
   $('fMemo').value = l ? l.memo : '';
+  $('fJog').value = l && l.jogMin ? l.jogMin : '';
   if (g) { f.routeMode = g.route ? 'keep' : 'none'; f.keepRoute = g.route || ''; f.keepKind = g.route ? '実測' : 'なし'; }
   if (l && l.hasRoute) {
     if (l.routeKind === '実測') { f.routeMode = 'keep'; f.keepKind = '実測'; f.keepFrom = l.from; f.keepTo = l.to; f.keepCourse = l.courseId; f.loading = true;
@@ -607,6 +612,8 @@ function syncRouteUi(){
 }
 function setFormType(t){
   S.form.type = t;
+  $('fJogBox').style.display = t === CL.MIX ? '' : 'none';
+  if (S.form) updatePreview();
   Array.prototype.forEach.call($('fType').querySelectorAll('button'), function(b){ b.classList.toggle('on', b.getAttribute('data-v') === t); });
 }
 function curMins(){
@@ -622,7 +629,15 @@ function courseById(id){ return S.data.courses.filter(function(c){ return c.id =
 function placeById(id){ return S.data.places.filter(function(p){ return p.id === id; })[0] || null; }
 function updatePreview(){
   var mins = curMins(), km = curKm(), sp = CL.avgSpeed(km, mins);
-  $('fPreview').textContent = '距離 ' + (km > 0 ? fmtKm(km)+' km' : '—') + ' ／ 時間 ' + (mins > 0 ? CL.fmtDur(mins) : '—') + ' ／ 平均時速 ' + (sp != null ? sp+' km/h' : '—（距離と時間がそろうと計算します）');
+  var txt = '距離 ' + (km > 0 ? fmtKm(km)+' km' : '—') + ' ／ 時間 ' + (mins > 0 ? CL.fmtDur(mins) : '—') + ' ／ 平均時速 ' + (sp != null ? sp+' km/h' : '—（距離と時間がそろうと計算します）');
+  // ウォーク＆ジョグ（と平均6.4km/h未満のランニング）は、歩きとジョグの内訳も見せる
+  var lt = { type: S.form ? S.form.type : '', km: km, mins: mins, jogMin: Number($('fJog').value) || 0 };
+  if (km > 0 && mins > 0 && CL.isMix(lt)) {
+    var sx = CL.mixSplit(lt, S.data && S.data.kcalSt);
+    if (sx) txt += '\n内訳' + (sx.estimated ? '（推定）' : '') + '：歩き ' + Math.round(sx.walkMin) + '分 ／ ジョグ ' + Math.round(sx.jogMin) + '分';
+    if (lt.type === 'ランニング') txt += '\n平均' + sp + 'km/hは走り続けたにしては遅いので、歩きを含む「ウォーク＆ジョグ」として計算します。種類を変えるとジョグの時間も入れられます。';
+  }
+  $('fPreview').textContent = txt;
 }
 ['fStart','fEnd'].forEach(function(id){
   $(id).addEventListener('input', function(){
@@ -631,7 +646,7 @@ function updatePreview(){
     updatePreview();
   });
 });
-['fMins','fKm','fCourse'].forEach(function(id){ $(id).addEventListener('input', updatePreview); });
+['fMins','fKm','fCourse','fJog'].forEach(function(id){ $(id).addEventListener('input', updatePreview); });
 $('fRoute').addEventListener('change', function(){ syncRouteUi(); updatePreview(); });
 $('fType').addEventListener('click', function(e){ var b = e.target.closest('button'); if (b) setFormType(b.getAttribute('data-v')); });
 function closeForm(){
@@ -651,7 +666,9 @@ $('fSave').onclick = function(){
   if (mins < 0 || mins > 1440) { toast('所要時間を確認してください', true); return; }
   var mode = $('fRoute').value;
   var e = { id: f.id || undefined, date: date, type: f.type, source: f.source, start: start, end: end, mins: mins, km: km,
-            avg: CL.avgSpeed(km, mins), from: '', to: '', courseId: '', route: '', routeKind: 'なし', memo: $('fMemo').value.trim() };
+            avg: CL.avgSpeed(km, mins), from: '', to: '', courseId: '', route: '', routeKind: 'なし', memo: $('fMemo').value.trim(),
+            jogMin: f.type === CL.MIX && Number($('fJog').value) > 0 ? Math.round(Number($('fJog').value)) : null };
+  if (e.jogMin && mins && e.jogMin > mins) { toast('ジョグの時間が全体の時間を超えています', true); return; }
   if (mode === 'keep') {
     if (f.loading) { toast('ルートを読み込み中です。少し待ってください', true); return; }
     e.route = f.keepRoute; e.routeKind = f.keepRoute ? '実測' : 'なし'; e.from = f.keepFrom; e.to = f.keepTo; e.courseId = f.keepCourse;
@@ -768,6 +785,7 @@ function renderRec(){
 }
 $('gpsWalk').onclick = function(){ Rec.start('ウォーキング'); };
 $('gpsRun').onclick = function(){ Rec.start('ランニング'); };
+$('gpsMix').onclick = function(){ Rec.start('ウォーク＆ジョグ'); };
 document.addEventListener('visibilitychange', function(){
   var r = S.rec; if (!r || r.state !== 'run') return;
   if (document.hidden) { r.hiddenAt = Date.now(); Rec.store(); }

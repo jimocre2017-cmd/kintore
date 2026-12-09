@@ -7,12 +7,13 @@
 
 var CSH = { LOG: '有酸素ログ', COURSE: 'コース', PLACE: '地点', STEPS: '歩数ログ' };
 var CHEAD = {
-  LOG: ['ID', '日付', '種類', '記録元', '開始', '終了', '所要分', '距離km', '平均時速', '出発地', '到着地', 'コースID', 'ルート種別', '備考', '登録日時', 'ルート'],
+  LOG: ['ID', '日付', '種類', '記録元', '開始', '終了', '所要分', '距離km', '平均時速', '出発地', '到着地', 'コースID', 'ルート種別', '備考', '登録日時', 'ルート', 'ジョグ分'],
   COURSE: ['コースID', '名前', '距離km', '出発地', '到着地', 'ルート'],
   PLACE: ['地点ID', '地点名', '緯度', '経度'],
   STEPS: ['日付', '歩数', '登録日時']
 };
-var CTYPES = ['ウォーキング', 'ランニング'];
+var CTYPES = ['ウォーキング', 'ウォーク＆ジョグ', 'ランニング'];
+var CMIX = 'ウォーク＆ジョグ';
 var CSOURCES = ['GPS', '手動'];
 var CKINDS = ['実測', '推定', 'なし'];
 var C_ROUTE_MAX = 45000; // セル1つの文字数上限(50000)に余裕を持たせる
@@ -50,7 +51,8 @@ function cLogObj_(r, withRoute) {
     id: String(r[0]), date: ymd_(r[1]), type: String(r[2]), source: String(r[3]),
     start: hm_(r[4]), end: hm_(r[5]), mins: num_(r[6]), km: num_(r[7]), avg: r[8] === '' ? null : num_(r[8]),
     from: String(r[9] || ''), to: String(r[10] || ''), courseId: String(r[11] || ''),
-    routeKind: String(r[12] || 'なし'), memo: String(r[13] || ''), hasRoute: String(r[15] || '') !== ''
+    routeKind: String(r[12] || 'なし'), memo: String(r[13] || ''), hasRoute: String(r[15] || '') !== '',
+    jogMin: r[16] === '' || r[16] == null ? null : num_(r[16]) // ウォーク＆ジョグのうちジョグの分（空＝平均時速から推定）
   };
   if (withRoute) o.route = String(r[15] || '');
   return o;
@@ -67,7 +69,10 @@ function cardioGet() {
     return { id: String(r[0]), name: String(r[1]), lat: num_(r[2]), lng: num_(r[3]) };
   });
   var steps = rows_(CSH.STEPS).filter(function (r) { return String(r[0]).trim() !== ''; }).map(function (r) { return { date: ymd_(r[0]), steps: num_(r[1]) }; });
-  return { today: today_(), logs: logs, courses: courses, places: places, steps: steps };
+  // 画面でウォーク＆ジョグの内訳を出すための時速（設定シートの値。読めなければ画面側の既定値）
+  var kst = null;
+  try { var st = getSettings_(); kst = { 'kcal_ウォーク＆ジョグ歩き時速': st['kcal_ウォーク＆ジョグ歩き時速'], 'kcal_ランニング既定時速': st['kcal_ランニング既定時速'], 'kcal_ウォーキング既定時速': st['kcal_ウォーキング既定時速'] }; } catch (e) {}
+  return { today: today_(), logs: logs, courses: courses, places: places, steps: steps, kcalSt: kst };
 }
 
 /** 歩数：[{date:'yyyy/MM/dd', steps}] を日付ごとに上書き。0 はその日の記録を消す。消費カロリーには数えない */
@@ -157,8 +162,44 @@ function cardioMetOf_(type, kmh) {
   return t[t.length - 1][1];
 }
 
-/** 1回の有酸素の推定消費カロリー（整数kcal）。l = {type, km, mins} */
+/* 歩き＋ジョグの組み合わせ（種類「ウォーク＆ジョグ」、または平均6.4km/h未満の「ランニング」）。
+ * 歩きの部分とジョグの部分に分けて、それぞれのMETで足す。cardio-lib.js の isMix / mixSplit と同じ式。
+ * ジョグの時間（jogMin）があればそれを使い、無ければ平均時速を「歩き（kcal_ウォーク＆ジョグ歩き時速）とジョグ（kcal_ランニング既定時速）」の混ぜ合わせとみなして割合を逆算する */
+var CARDIO_RUN_MIN_KMH = 6.4;
+function cardioIsMix_(l) {
+  if (l.type === CMIX) return true;
+  if (l.type !== 'ランニング') return false;
+  var km = Number(l.km) || 0, mins = Number(l.mins) || 0;
+  return km > 0 && mins > 0 && km / (mins / 60) < CARDIO_RUN_MIN_KMH;
+}
+function cardioMixSplit_(l, st) {
+  var vw = Number(st && st['kcal_ウォーク＆ジョグ歩き時速']) || 5.0, vj = Number(st && st['kcal_ランニング既定時速']) || 8;
+  var km = Number(l.km) || 0, mins = Number(l.mins) || 0;
+  if (mins <= 0 && km > 0) mins = km / vw * 60;
+  if (mins <= 0) return null;
+  if (km <= 0) km = vw * mins / 60;
+  var jm = Number(l.jogMin) || 0, avg = km / (mins / 60);
+  if (jm >= mins) return { walkMin: 0, walkKm: 0, jogMin: mins, jogKm: km, estimated: false };
+  if (jm > 0) {
+    var jk = Math.min(km * 0.95, vj * jm / 60), wk = km - jk, wm = mins - jm, ws = wk / (wm / 60);
+    if (ws >= 2.4 && ws <= 7.2) return { walkMin: wm, walkKm: wk, jogMin: jm, jogKm: jk, estimated: false };
+  }
+  if (avg <= vw) return { walkMin: mins, walkKm: km, jogMin: 0, jogKm: 0, estimated: true };
+  if (avg >= vj) return { walkMin: 0, walkKm: 0, jogMin: mins, jogKm: km, estimated: true };
+  var f = (avg - vw) / (vj - vw), jmE = mins * f;
+  return { walkMin: mins - jmE, walkKm: vw * (mins - jmE) / 60, jogMin: jmE, jogKm: vj * jmE / 60, estimated: true };
+}
+
+/** 1回の有酸素の推定消費カロリー（整数kcal）。l = {type, km, mins, jogMin} */
 function cardioKcalOf_(l, st, weight) {
+  if (cardioIsMix_(l)) {
+    var sp = cardioMixSplit_(l, st);
+    if (!sp) return 0;
+    var k = 0;
+    if (sp.walkMin > 0) k += cardioMetOf_('ウォーキング', sp.walkKm / (sp.walkMin / 60)) * weight * sp.walkMin / 60;
+    if (sp.jogMin > 0) k += cardioMetOf_('ランニング', sp.jogKm / (sp.jogMin / 60)) * weight * sp.jogMin / 60;
+    return Math.round(k);
+  }
   var run = l.type === 'ランニング';
   var def = Number(st && st[run ? 'kcal_ランニング既定時速' : 'kcal_ウォーキング既定時速']) || (run ? 8 : 4.8);
   var km = Number(l.km) || 0, mins = Number(l.mins) || 0;
@@ -201,7 +242,7 @@ function cardioSave(p) {
   if (!date) throw new Error('日付が正しくありません');
   if (toDays_(date) > toDays_(today_())) throw new Error('未来の日付は記録できません');
   var type = String(p.type || '');
-  if (CTYPES.indexOf(type) < 0) throw new Error('種類はウォーキングかランニングです');
+  if (CTYPES.indexOf(type) < 0) throw new Error('種類はウォーキング・ウォーク＆ジョグ・ランニングのどれかです');
   var source = CSOURCES.indexOf(String(p.source)) >= 0 ? String(p.source) : '手動';
   var start = cHm_(p.start), end = cHm_(p.end);
   var mins = Math.round(num_(p.mins));
@@ -214,10 +255,12 @@ function cardioSave(p) {
   var kind = CKINDS.indexOf(String(p.routeKind)) >= 0 ? String(p.routeKind) : (route ? '推定' : 'なし');
   if (!route) kind = 'なし';
   var avg = km > 0 && mins > 0 ? Math.round(km / (mins / 60) * 10) / 10 : '';
+  var jogMin = type === CMIX && num_(p.jogMin) > 0 ? Math.round(num_(p.jogMin)) : '';
+  if (jogMin !== '' && mins && jogMin > mins) throw new Error('ジョグの時間が全体の時間を超えています');
 
   cUpsert_(CSH.LOG, id, function (old) {
     var created = old ? old[14] : Utilities.formatDate(new Date(), TZ, 'yyyy/MM/dd HH:mm:ss');
-    return [id, date, type, source, start, end, mins || '', km || '', avg, cStr_(p.from, 40), cStr_(p.to, 40), cStr_(p.courseId, 80), kind, cStr_(p.memo, 500), created, route];
+    return [id, date, type, source, start, end, mins || '', km || '', avg, cStr_(p.from, 40), cStr_(p.to, 40), cStr_(p.courseId, 80), kind, cStr_(p.memo, 500), created, route, jogMin];
   });
   return id;
 }
