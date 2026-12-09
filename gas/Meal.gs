@@ -362,6 +362,12 @@ function mealEstimate(req) {
   if (text.length > 600) throw new Error('食事の内容は600文字以内で入力してください');
   var type = MEAL_TYPES.indexOf(req.type) >= 0 ? req.type : 'その他';
   var foods = mealFoods_().slice(0, 60);
+  // 【品目名】×N で書いた覚えた品目は、登録値をそのまま足す（AIに推測させない）。【】以外の部分だけAIで見積もる
+  var parsed = typeof MealLib !== 'undefined' && MealLib.parseFoods ? MealLib.parseFoods(text, mealFoods_()) : { known: [], free: [] };
+  if (parsed.known.length) {
+    if (!parsed.free.length) return MealLib.mergeKnown(parsed, null);
+    text = parsed.free.join('\n');
+  }
   var foodTxt = foods.length ? '\n\n登録済みの品目（1回分の栄養）：\n' + foods.map(function (f) {
     return '- ' + f.name + '：' + f.kcal + 'kcal、たんぱく質' + f.protein + 'g、脂質' + f.fat + 'g、炭水化物' + f.carbs + 'g' + (f.text ? '（内容：' + f.text.replace(/\n/g, ' ').slice(0, 120) + '）' : '');
   }).join('\n') : '';
@@ -382,7 +388,7 @@ function mealEstimate(req) {
   var out = mealNormalize_(res);
   if (!out.items.length) throw new Error(out.note || '食事の内容から栄養を見積もれませんでした。食べたものをもう少し具体的に書いてください');
   out.items.forEach(function (it) { it.line = it.name + (it.amount ? '（' + it.amount + '）' : '') + ' ' + it.kcal + 'kcal P' + it.protein + ' F' + it.fat + ' C' + it.carbs; });
-  return out;
+  return parsed.known.length ? MealLib.mergeKnown(parsed, out) : out;
 }
 
 /* ============================================================
