@@ -378,7 +378,10 @@ function mealEstimate(req) {
   // 内訳が空のときだけ、メインのモデルでもう1回見積もる
   var estimate = function () {
     var r = gemini_(mealEstimateSystem_(), estUser, mealEstimateSchema_(), null, { lite: true, fast: true });
-    if (!mealNormalize_(r).items.length) r = gemini_(mealEstimateSystem_(), estUser, mealEstimateSchema_(), null, { fast: true });
+    if (!mealNormalize_(r).items.length) {
+      // 作り直しが上限などで失敗しても、そのエラーではなく「見積もれなかった理由」を返す
+      try { var r2 = gemini_(mealEstimateSystem_(), estUser, mealEstimateSchema_(), null, { fast: true }); if (mealNormalize_(r2).items.length) r = r2; } catch (e2) {}
+    }
     var nr = mealNormalize_(r);
     if (!nr.items.length) throw new Error(nr.note || '食事の内容から栄養を見積もれませんでした。食べたものをもう少し具体的に書いてください');
     return r;
