@@ -562,6 +562,20 @@ function aiThinkRemember_(model, think) {
 //  通信エラー・空や途中で切れた応答も、やり直し→もう一方のモデルで救う
 //  やり直しは呼び出しから50秒以内に限る（アプリ側の待ち時間を超えないように）
 var AI_RETRY_BUDGET_MS = 50000;
+
+/** Gemini の1日の枠は太平洋時間の0時（日本時間の16〜17時）で戻る。その日付で「使い切ったモデル」を覚える */
+function aiQuotaDay_() {
+  try { return Utilities.formatDate(new Date(), 'America/Los_Angeles', 'yyyy-MM-dd'); } catch (e) { return ''; }
+}
+function aiDayOut_(model) {
+  var d = aiQuotaDay_();
+  try { return !!d && PropertiesService.getScriptProperties().getProperty('GEMINI_DAYOUT_' + model.name) === d; } catch (e) { return false; }
+}
+function aiSetDayOut_(model) {
+  var d = aiQuotaDay_();
+  try { if (d) PropertiesService.getScriptProperties().setProperty('GEMINI_DAYOUT_' + model.name, d); } catch (e) {}
+}
+
 function gemini_(system, user, schema, images, opts) {
   opts = opts || {};
   system += aiUserNote_();
@@ -570,6 +584,11 @@ function gemini_(system, user, schema, images, opts) {
   var useSchema = true, tries = 0, srv = 0, rl = 0, bad = 0, swapped = false, quota = null, lastRes = null, lastErr = '', t0 = Date.now();
   var think = opts.fast ? aiThinkStart_(model) : AI_THINK_MODES.length - 1; // fast：考える量を絞って速くする（文章にするだけの処理用）
   function inBudget() { return Date.now() - t0 < AI_RETRY_BUDGET_MS; }
+  // 今日の枠を使い切ったモデルは呼ばずに、最初からもう一方のモデルを使う（無駄な呼び出しと「上限」エラーを避ける）
+  if (aiDayOut_(model)) {
+    var alt0 = aiAltModel_(model);
+    if (alt0 && !aiDayOut_(alt0)) { model = alt0; swapped = true; think = opts.fast ? aiThinkStart_(model) : think; }
+  }
   function swap() { // もう一方のモデル（軽量↔メイン）で1回だけ試す。モデルごとに上限・混雑が別なので逃げ道になる
     if (swapped) return false;
     swapped = true;
@@ -630,6 +649,7 @@ function gemini_(system, user, schema, images, opts) {
     }
     if (code === 429) {
       quota = aiQuota_(res);
+      if (quota.daily) aiSetDayOut_(model);
       if (!quota.daily && rl < 2) { // 毎分などの一時的な上限：間隔を空けてやり直す（5秒 → 10秒。Google の指定があればそれに従う。最大20秒）
         rl++;
         Utilities.sleep(Math.min(20, Math.max(quota.retrySec || 0, 5 * rl)) * 1000);
