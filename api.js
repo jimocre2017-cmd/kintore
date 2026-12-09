@@ -887,6 +887,48 @@ var KT = (function () {
 })();
 
 // オフラインでも開けるように Service Worker を登録
+// ＋自動アップデート（2026-12-09〜、全アプリ共通ルール）：新しい版が出たら、開き直さなくても自動で最新に切り替える
+//  ・起動時／アプリに戻ってきた時／30分ごとに、新しい版が無いか確かめる（reg.update）
+//  ・新しい版が入ったら（controllerchange）、作業中でなければその場で再読み込み。
+//    入力中・フォームを開いている・GPS記録中・タイマー動作中なら待って、終わったら再読み込み（画面下に案内。タップで今すぐ更新）
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  (function () {
+    var hadController = !!navigator.serviceWorker.controller, pending = false, bar = null, poll = null;
+    function busy() {
+      try {
+        if (typeof window.KT_BUSY === 'function' && window.KT_BUSY()) return true;
+        var a = document.activeElement;
+        if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button') return true;
+        if (document.querySelector('.modal.open, [data-busy="1"], .plus.running')) return true;
+        var rec = document.getElementById('rec'); if (rec && rec.style.display !== 'none' && rec.offsetParent) return true; // 有酸素のGPS記録中
+        var tm = document.getElementById('timer'); if (tm && tm.className.trim() === 'timer') return true; // インターバルのカウントダウン中（終了は timer done、待機は timer idle）
+      } catch (e) {}
+      return false;
+    }
+    function showBar() {
+      if (bar || !document.body) return;
+      bar = document.createElement('div');
+      bar.textContent = '🔄 新しい版があります。作業が終わると自動で更新します（タップで今すぐ更新）';
+      bar.setAttribute('style', 'position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:9999;max-width:92vw;padding:10px 14px;border-radius:12px;background:#1f2937;color:#fff;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.25);cursor:pointer');
+      bar.onclick = function () { location.reload(); };
+      document.body.appendChild(bar);
+    }
+    function tryReload() {
+      if (!pending) return;
+      if (!busy()) { location.reload(); return; }
+      showBar();
+      if (!poll) poll = setInterval(function () { if (!busy()) { clearInterval(poll); location.reload(); } }, 3000);
+    }
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadController) { hadController = true; return; } // 初回インストールでは再読み込みしない
+      pending = true; tryReload();
+    });
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        function check() { try { reg.update(); } catch (e) {} }
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(); });
+        setInterval(check, 30 * 60 * 1000);
+      }).catch(function () {});
+    });
+  })();
 }
