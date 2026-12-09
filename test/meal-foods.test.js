@@ -83,3 +83,37 @@ t('サーバー：【】が無ければ今までどおり（文章そのまま�
   assert.ok(/食事の内容：\n全卵1個/.test(calls[0])); assert.strictEqual(r.total.kcal, 76);
 });
 console.log(n + ' tests passed');
+
+/* ---- グラムで書く（2026-12-09 追加）---- */
+var G = [
+  { name: '野沢菜爆弾', kcal: 39, protein: 2.6, fat: 1.3, carbs: 5.2, grams: 65 },
+  { name: 'ドンキのレンチンご飯（180g）', kcal: 259, protein: 4.1, fat: 0.8, carbs: 58.9 },
+  { name: '簡易プロテインシェイク', kcal: 337, protein: 36.3, fat: 15.4, carbs: 15.2 },
+  { name: '野沢菜（1gあたり）', kcal: 0.6, protein: 0.04, fat: 0.02, carbs: 0.08, grams: 1 }
+];
+t('グラム：1回分gで割って倍率にする（全角・グラム表記もOK）', function () {
+  ['【野沢菜爆弾】130g', '【野沢菜爆弾】１３０ｇ', '【野沢菜爆弾】130 グラム'].forEach(function (s) {
+    var p = M.parseFoods(s, G); assert.strictEqual(p.known[0].mul, 2, s); assert.strictEqual(p.total.kcal, 78, s);
+  });
+  var it = M.knownItems(M.parseFoods('【野沢菜爆弾】130g', G))[0]; assert.strictEqual(it.amount, '130g');
+});
+t('グラム：1gあたりで登録した品目は、そのまま65倍', function () {
+  var p = M.parseFoods('【野沢菜（1gあたり）】65g', G);
+  assert.strictEqual(p.known[0].mul, 65); assert.strictEqual(p.total.kcal, 39); assert.strictEqual(p.total.protein, 2.6);
+});
+t('グラム：1回分gが空なら名前の（180g）を使う', function () {
+  assert.strictEqual(M.foodGrams(G[1]), 180);
+  var p = M.parseFoods('【ドンキのレンチンご飯（180g）】90g', G);
+  assert.strictEqual(p.known[0].mul, 0.5); assert.strictEqual(p.total.kcal, 130);
+});
+t('グラム：重さが分からない品目は計算せず、知らせてAIへ回す', function () {
+  var p = M.parseFoods('【簡易プロテインシェイク】200g、【野沢菜爆弾】', G);
+  assert.deepStrictEqual(p.noGrams, ['簡易プロテインシェイク']);
+  assert.deepStrictEqual(p.free, ['簡易プロテインシェイク 200g']);
+  assert.strictEqual(p.known.length, 1); assert.ok(!p.allKnown);
+});
+t('グラム：倍率の書き方は今までどおり。「65gram」のような続きの英字はグラムとみなさない', function () {
+  assert.strictEqual(M.parseFoods('【野沢菜爆弾】×2', G).known[0].mul, 2);
+  assert.strictEqual(M.parseFoods('【野沢菜爆弾】', G).known[0].mul, 1);
+});
+console.log(n + ' tests passed (with grams)');
