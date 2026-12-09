@@ -295,6 +295,64 @@ var MealLib = (function () {
     return out;
   }
 
-  return { isMark: isMark, markEntry: markEntry, suspects: suspects, DAY_MARK_NOTE: DAY_MARK_NOTE, fromEstimate: fromEstimate, dropSaved: dropSaved, carbGoals: carbGoals, withCarbs: withCarbs, riceG: riceG, foodEq: foodEq, pastaG: pastaG, focacciaPieces: focacciaPieces, FOCACCIA_C_PER_PIECE: FOCACCIA_C_PER_PIECE, RICE_BOWL_G: RICE_BOWL_G, r1: r1, marinade: marinade, toDays: toDays, fromDays: fromDays, dayTotal: dayTotal, lastDays: lastDays, average: average, energySplit: energySplit, pct: pct, status: status, weekStart: weekStart, weekPlan: weekPlan, advise: advise, judge: judge, weekBalance: weekBalance, morningBrief: morningBrief, TYPES: TYPES, typeOrder: typeOrder };
+  /* ---- 覚えた品目を「食べたもの」に足していく書き方 ----
+   * 書式：【品目名】で覚えた品目、後ろに ×2 / x2 / ｘ２ / *0.5 で量（倍率）。区切りは「、」「,」「＋」「+」・改行。
+   *   例：「野菜スープ：【野沢菜爆弾】×2、全卵1個」「【ドンキのレンチンご飯】、【簡易プロテインシェイク】」
+   * 「ラベル：」は前置き（料理名など）として扱い、それ自体は数えない。【】の品目は登録値をそのまま足し（AIを使わない）、
+   * 【】以外の部分（例：全卵1個）だけをAIで見積もる。【】でも登録が無い名前は、AIに回す文章として扱う。 */
+  var SEP_RE = /[、,，＋+\n]/;
+  function zen2han(t) { return String(t).replace(/[０-９．]/g, function (c) { return c === '．' ? '.' : String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }); }
+  var TOKEN_RE = /【([^】]{1,40})】\s*(?:[x×ｘＸX*＊]\s*([0-9０-９.．]+))?/g;
+  function parseFoods(text, foods) {
+    var byName = {};
+    (foods || []).forEach(function (f) { if (f && f.name) byName[String(f.name).trim()] = f; });
+    var known = [], free = [], total = { kcal: 0, protein: 0, fat: 0, carbs: 0 };
+    String(text || '').split(SEP_RE).forEach(function (seg) {
+      seg = seg.trim(); if (!seg) return;
+      var label = '', body = seg, m = seg.match(/^([^【】：:]{1,30})[：:]\s*(.*)$/);
+      if (m && m[2]) { label = m[1].trim(); body = m[2]; }
+      var rest = body.replace(TOKEN_RE, function (all, name, mul) {
+        var f = byName[name.trim()];
+        if (!f) return name; // 登録の無い名前は、ふつうの文章としてAIへ
+        var k = mul ? Number(zen2han(mul)) : 1;
+        if (!(k > 0)) k = 1;
+        known.push({ name: f.name, mul: k, food: f, label: label });
+        total.kcal += (Number(f.kcal) || 0) * k; total.protein += (Number(f.protein) || 0) * k; total.fat += (Number(f.fat) || 0) * k; total.carbs += (Number(f.carbs) || 0) * k;
+        return '\u0000';
+      });
+      // 品目の直前の「と」「・」はつなぎの言葉なので消す（「とんかつ」のような語頭は消さない）。品目の直後の「と」はAIが読めるのでそのまま
+      rest = rest.replace(/[と・]?\u0000/g, ' ').replace(/[\s　]+/g, ' ').trim().replace(/^と\s+/, '');
+      if (rest && /[^\s\p{P}]/u.test(rest)) free.push(label ? label + '：' + rest : rest);
+    });
+    total.kcal = Math.round(total.kcal); total.protein = r1(total.protein); total.fat = r1(total.fat); total.carbs = r1(total.carbs);
+    return { known: known, free: free, total: total, allKnown: known.length > 0 && !free.length };
+  }
+  // 品目ボタンを押したとき：最後の項目が同じ品目なら ×N を1つ増やし、違えば「、【名前】」を足す
+  function appendFood(text, name) {
+    var t = String(text || '').replace(/\s+$/, ''), tok = '【' + name + '】';
+    var esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    var m = t.match(new RegExp('【' + esc + '】\\s*(?:[x×ｘＸX*＊]\\s*([0-9０-９.．]+))?$'));
+    if (m) { var n = m[1] ? Number(zen2han(m[1])) : 1; return t.slice(0, t.length - m[0].length) + tok + '×' + (Math.round((n + 1) * 10) / 10); }
+    if (!t) return tok;
+    return t + (/[、,，＋+\n：:]$/.test(t) ? '' : '、') + tok;
+  }
+  // 見積もり結果と同じ形の内訳（name / amount / kcal / protein / fat / carbs / line）
+  function knownItems(parsed) {
+    return parsed.known.map(function (k) {
+      var f = k.food, x = k.mul, it = { name: f.name, amount: (k.label ? k.label + '・' : '') + (x !== 1 ? '×' + x : '1回分'), kcal: Math.round((Number(f.kcal) || 0) * x), protein: r1((Number(f.protein) || 0) * x), fat: r1((Number(f.fat) || 0) * x), carbs: r1((Number(f.carbs) || 0) * x), alcohol: 0, known: true };
+      it.line = '【' + it.name + '】（' + it.amount + '） ' + it.kcal + 'kcal P' + it.protein + ' F' + it.fat + ' C' + it.carbs;
+      return it;
+    });
+  }
+  // AIの見積もり（out＝{items,total,confidence,note}、無ければ null）に、登録品目の分を足した結果を返す
+  function mergeKnown(parsed, out) {
+    var items = knownItems(parsed).concat(out ? out.items : []);
+    var t = { kcal: 0, protein: 0, fat: 0, carbs: 0 };
+    items.forEach(function (it) { t.kcal += it.kcal; t.protein += it.protein; t.fat += it.fat; t.carbs += it.carbs; });
+    t.protein = r1(t.protein); t.fat = r1(t.fat); t.carbs = r1(t.carbs);
+    return { items: items, total: t, confidence: out ? out.confidence : '高', note: out ? out.note : '登録済みの品目だけで計算しました（AIは使っていません）' };
+  }
+
+  return { parseFoods: parseFoods, appendFood: appendFood, knownItems: knownItems, mergeKnown: mergeKnown, isMark: isMark, markEntry: markEntry, suspects: suspects, DAY_MARK_NOTE: DAY_MARK_NOTE, fromEstimate: fromEstimate, dropSaved: dropSaved, carbGoals: carbGoals, withCarbs: withCarbs, riceG: riceG, foodEq: foodEq, pastaG: pastaG, focacciaPieces: focacciaPieces, FOCACCIA_C_PER_PIECE: FOCACCIA_C_PER_PIECE, RICE_BOWL_G: RICE_BOWL_G, r1: r1, marinade: marinade, toDays: toDays, fromDays: fromDays, dayTotal: dayTotal, lastDays: lastDays, average: average, energySplit: energySplit, pct: pct, status: status, weekStart: weekStart, weekPlan: weekPlan, advise: advise, judge: judge, weekBalance: weekBalance, morningBrief: morningBrief, TYPES: TYPES, typeOrder: typeOrder };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = MealLib;
