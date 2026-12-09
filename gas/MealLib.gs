@@ -303,21 +303,35 @@ var MealLib = (function () {
    * 【】以外の部分（例：全卵1個）だけをAIで見積もる。【】でも登録が無い名前は、AIに回す文章として扱う。 */
   var SEP_RE = /[、,，＋+\n]/;
   function zen2han(t) { return String(t).replace(/[０-９．]/g, function (c) { return c === '．' ? '.' : String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }); }
-  var TOKEN_RE = /【([^】]{1,40})】\s*(?:[x×ｘＸX*＊]\s*([0-9０-９.．]+))?/g;
+  // 【名前】の後ろ：×2 などの倍率、または 65g などのグラム（品目に「1回分の重さ」があれば 65÷重さ を倍率にする）
+  var TOKEN_RE = /【([^】]{1,40})】\s*(?:[x×ｘＸX*＊]\s*([0-9０-９.．]+)|([0-9０-９.．]+)\s*(?:g|ｇ|グラム)(?![a-zA-Zａ-ｚ]))?/g;
+  // 品目の1回分の重さ（g）。登録の値が無ければ、名前の「（180g）」「(35g)」から読む。分からなければ 0
+  function foodGrams(f) {
+    var g = Number(f && f.grams) || 0;
+    if (g > 0) return g;
+    var m = String(f && f.name || '').match(/[（(]\s*([0-9０-９.．]+)\s*(?:g|ｇ)\s*[）)]/);
+    return m ? Number(zen2han(m[1])) || 0 : 0;
+  }
   function parseFoods(text, foods) {
     var byName = {};
     (foods || []).forEach(function (f) { if (f && f.name) byName[String(f.name).trim()] = f; });
-    var known = [], free = [], total = { kcal: 0, protein: 0, fat: 0, carbs: 0 };
+    var known = [], free = [], noGrams = [], total = { kcal: 0, protein: 0, fat: 0, carbs: 0 };
     String(text || '').split(SEP_RE).forEach(function (seg) {
       seg = seg.trim(); if (!seg) return;
       var label = '', body = seg, m = seg.match(/^([^【】：:]{1,30})[：:]\s*(.*)$/);
       if (m && m[2]) { label = m[1].trim(); body = m[2]; }
-      var rest = body.replace(TOKEN_RE, function (all, name, mul) {
+      var rest = body.replace(TOKEN_RE, function (all, name, mul, grams) {
         var f = byName[name.trim()];
-        if (!f) return name; // 登録の無い名前は、ふつうの文章としてAIへ
-        var k = mul ? Number(zen2han(mul)) : 1;
+        if (!f) return name + (grams ? ' ' + grams + 'g' : mul ? '×' + mul : ''); // 登録の無い名前は、ふつうの文章としてAIへ
+        var k = 1, g = 0;
+        if (grams) {
+          g = Number(zen2han(grams)); var base = foodGrams(f);
+          // 1回分の重さが分からない品目は、グラムから倍率を出せない。間違った数値を入れないよう、その部分はAIに回して知らせる
+          if (!(base > 0) || !(g > 0)) { noGrams.push(f.name); return f.name + ' ' + grams + 'g'; }
+          k = g / base;
+        } else if (mul) k = Number(zen2han(mul));
         if (!(k > 0)) k = 1;
-        known.push({ name: f.name, mul: k, food: f, label: label });
+        known.push({ name: f.name, mul: k, grams: g || 0, food: f, label: label });
         total.kcal += (Number(f.kcal) || 0) * k; total.protein += (Number(f.protein) || 0) * k; total.fat += (Number(f.fat) || 0) * k; total.carbs += (Number(f.carbs) || 0) * k;
         return '\u0000';
       });
@@ -326,7 +340,7 @@ var MealLib = (function () {
       if (rest && /[^\s\p{P}]/u.test(rest)) free.push(label ? label + '：' + rest : rest);
     });
     total.kcal = Math.round(total.kcal); total.protein = r1(total.protein); total.fat = r1(total.fat); total.carbs = r1(total.carbs);
-    return { known: known, free: free, total: total, allKnown: known.length > 0 && !free.length };
+    return { known: known, free: free, noGrams: noGrams, total: total, allKnown: known.length > 0 && !free.length };
   }
   // 品目ボタンを押したとき：最後の項目が同じ品目なら ×N を1つ増やし、違えば「、【名前】」を足す
   function appendFood(text, name) {
@@ -340,7 +354,7 @@ var MealLib = (function () {
   // 見積もり結果と同じ形の内訳（name / amount / kcal / protein / fat / carbs / line）
   function knownItems(parsed) {
     return parsed.known.map(function (k) {
-      var f = k.food, x = k.mul, it = { name: f.name, amount: (k.label ? k.label + '・' : '') + (x !== 1 ? '×' + x : '1回分'), kcal: Math.round((Number(f.kcal) || 0) * x), protein: r1((Number(f.protein) || 0) * x), fat: r1((Number(f.fat) || 0) * x), carbs: r1((Number(f.carbs) || 0) * x), alcohol: 0, known: true };
+      var f = k.food, x = k.mul, it = { name: f.name, amount: (k.label ? k.label + '・' : '') + (k.grams ? k.grams + 'g' : x !== 1 ? '×' + x : '1回分'), kcal: Math.round((Number(f.kcal) || 0) * x), protein: r1((Number(f.protein) || 0) * x), fat: r1((Number(f.fat) || 0) * x), carbs: r1((Number(f.carbs) || 0) * x), alcohol: 0, known: true };
       it.line = '【' + it.name + '】（' + it.amount + '） ' + it.kcal + 'kcal P' + it.protein + ' F' + it.fat + ' C' + it.carbs;
       return it;
     });
@@ -354,6 +368,6 @@ var MealLib = (function () {
     return { items: items, total: t, confidence: out ? out.confidence : '高', note: out ? out.note : '登録済みの品目だけで計算しました（AIは使っていません）' };
   }
 
-  return { parseFoods: parseFoods, appendFood: appendFood, knownItems: knownItems, mergeKnown: mergeKnown, isMark: isMark, markEntry: markEntry, suspects: suspects, DAY_MARK_NOTE: DAY_MARK_NOTE, fromEstimate: fromEstimate, dropSaved: dropSaved, carbGoals: carbGoals, withCarbs: withCarbs, riceG: riceG, foodEq: foodEq, pastaG: pastaG, focacciaPieces: focacciaPieces, FOCACCIA_C_PER_PIECE: FOCACCIA_C_PER_PIECE, RICE_BOWL_G: RICE_BOWL_G, r1: r1, marinade: marinade, toDays: toDays, fromDays: fromDays, dayTotal: dayTotal, lastDays: lastDays, average: average, energySplit: energySplit, pct: pct, status: status, weekStart: weekStart, weekPlan: weekPlan, advise: advise, judge: judge, weekBalance: weekBalance, morningBrief: morningBrief, TYPES: TYPES, typeOrder: typeOrder };
+  return { foodGrams: foodGrams, parseFoods: parseFoods, appendFood: appendFood, knownItems: knownItems, mergeKnown: mergeKnown, isMark: isMark, markEntry: markEntry, suspects: suspects, DAY_MARK_NOTE: DAY_MARK_NOTE, fromEstimate: fromEstimate, dropSaved: dropSaved, carbGoals: carbGoals, withCarbs: withCarbs, riceG: riceG, foodEq: foodEq, pastaG: pastaG, focacciaPieces: focacciaPieces, FOCACCIA_C_PER_PIECE: FOCACCIA_C_PER_PIECE, RICE_BOWL_G: RICE_BOWL_G, r1: r1, marinade: marinade, toDays: toDays, fromDays: fromDays, dayTotal: dayTotal, lastDays: lastDays, average: average, energySplit: energySplit, pct: pct, status: status, weekStart: weekStart, weekPlan: weekPlan, advise: advise, judge: judge, weekBalance: weekBalance, morningBrief: morningBrief, TYPES: TYPES, typeOrder: typeOrder };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = MealLib;

@@ -9,7 +9,7 @@ var MSH = '食事ログ';
 var MHEAD = ['ID', '日付', '時刻', '区分', '内容', 'kcal', 'たんぱく質g', '脂質g', '炭水化物g', '内訳', '見積もりメモ', '登録日時'];
 var MEAL_TYPES = ['朝食', '昼食', '夕食', '間食', '飲酒', 'その他'];
 var MFSH = '食事品目';
-var MFHEAD = ['ID', '名前', '内容', 'kcal', 'たんぱく質g', '脂質g', '炭水化物g', '内訳', '登録日時'];
+var MFHEAD = ['ID', '名前', '内容', 'kcal', 'たんぱく質g', '脂質g', '炭水化物g', '内訳', '登録日時', '1回分g']; // 1回分g：【名前】65g のようにグラムで書いたときの換算に使う（空＝名前の「（180g）」から読む）
 var MEAL_READY = false;
 
 function ensureMeal_() {
@@ -33,7 +33,7 @@ function ensureMeal_() {
  * ============================================================ */
 
 function foodObj_(r) {
-  return { id: String(r[0]), name: String(r[1] || ''), text: String(r[2] || ''), kcal: mNum_(r[3]), protein: mNum_(r[4]), fat: mNum_(r[5]), carbs: mNum_(r[6]), items: String(r[7] || '') };
+  return { id: String(r[0]), name: String(r[1] || ''), text: String(r[2] || ''), kcal: mNum_(r[3]), protein: mNum_(r[4]), fat: mNum_(r[5]), carbs: mNum_(r[6]), items: String(r[7] || ''), grams: mNum_(r[9]) };
 }
 
 function mealFoods_() {
@@ -52,12 +52,12 @@ function mealFoodSave(p) {
   function n(v, label, max) {
     var x = v === '' || v === null || v === undefined ? 0 : Number(v);
     if (isNaN(x) || x < 0 || x > max) throw new Error(label + 'は0〜' + max + 'で入力してください');
-    return Math.round(x * 10) / 10;
+    return Math.round(x * 1000) / 1000; // 1gあたりの登録（たんぱく質0.04gなど）でも丸めすぎないよう、小数3桁まで
   }
-  var kcal = Math.round(n(p.kcal, 'カロリー', 6000));
+  var kcal = n(p.kcal, 'カロリー', 6000); // 1gあたりの登録もできるよう、小数1桁まで残す
   if (!kcal) throw new Error('カロリーを入力してください（先にAIで見積もるか、数値を入れてください）');
   var row = [id, name, String(p.text || '').replace(/\r\n?/g, '\n').trim().slice(0, 600), kcal,
-    n(p.protein, 'たんぱく質', 500), n(p.fat, '脂質', 500), n(p.carbs, '炭水化物', 1000), String(p.items || '').slice(0, 1500), ''];
+    n(p.protein, 'たんぱく質', 500), n(p.fat, '脂質', 500), n(p.carbs, '炭水化物', 1000), String(p.items || '').slice(0, 1500), '', n(p.grams, '1回分の重さ', 5000) || ''];
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
