@@ -192,8 +192,10 @@ main{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:16px;padding
 .toast.err{background:var(--danger);color:#fff}
 .loading{padding:40px;text-align:center;color:var(--ink-3)}
 /* 部位ナビ：イラストで部位を選ぶ */
-.bodynav{position:sticky;top:-14px;z-index:3;margin:-14px -14px 12px;padding:12px 14px 10px;background:var(--surface);border-bottom:1px solid var(--line);border-radius:var(--radius) var(--radius) 0 0}
-@media (max-width:760px){ .bodynav{position:static} }
+.bodynav{position:static;z-index:3;margin:-14px -14px 12px;padding:12px 14px 10px;background:var(--surface);border-bottom:1px solid var(--line);border-radius:var(--radius) var(--radius) 0 0}
+/* 「すべて」の大きな部位一覧は固定せず、スクロールで流れる（種目リストを隠さない）。部位を選んだ後の細いバーだけ上に固定 */
+.bodynav.mini{position:sticky;top:-14px}
+@media (max-width:760px){ .bodynav.mini{position:static} }
 .bodynav-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:8px}
 .bodytile{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px 7px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);min-height:96px}
 .bodytile svg{width:42px;height:70px;display:block}
