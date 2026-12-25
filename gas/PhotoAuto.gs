@@ -182,6 +182,8 @@ function photoAutoOne_(group, root) {
 
 /** トリガーから呼ばれる入口。戻り値：{ saved, flagged, waiting, errors } */
 function photoAutoRun() {
+  var upd = typeof updDispatch_ === 'function' ? updDispatch_('photoAutoRun', arguments) : null; // 渡した先では、配布センターから届いた版で動く（Updater.gs）
+  if (upd) return upd.value;
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) return { skipped: true };
   var r = { saved: 0, flagged: 0, waiting: 0, errors: 0 };

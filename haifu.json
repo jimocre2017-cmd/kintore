@@ -1,0 +1,6 @@
+{
+  "app": "kintore",
+  "gas": "gas",
+  "skip": ["Updater.gs", "Handover.gs"],
+  "exports": ["doPost", "aiSummaryUpdate", "morningRun", "photoAutoRun"]
+}

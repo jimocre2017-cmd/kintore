@@ -104,6 +104,7 @@ function onOpen() {
     .addItem('ウェブアプリのURLを表示', 'showAppUrl')
     .addItem('ほかの人に渡すコピーを作る', 'menuMakeCleanCopy')
     .addItem('受け取った人の初期化（最初に1回）', 'menuResetForNewUser')
+    .addItem('導入コードを入れる（受け取った人・初期化の次）', 'menuUpdSetup')
     .addToUi();
 }
 
@@ -826,7 +827,7 @@ function resetForNewUser() {
   pr.setProperty('APP_PURPOSE', 'record');
   APP_PROFILE_MEMO_ = null;
   setupSpreadsheet();
-  return '初期化しました。スクリプトのプロパティに GEMINI_API_KEY・APP_URL・API_URL を入れてからデプロイしてください。';
+  return '初期化しました。次にメニューの「導入コードを入れる」を実行してください。そのあとデプロイし、スクリプトのプロパティに API_URL（AIを使うときは GEMINI_API_KEY も）を入れてください。';
 }
 function menuResetForNewUser() { SpreadsheetApp.getUi().alert(resetForNewUser()); }
 
@@ -881,6 +882,8 @@ function syncOps(ops) {
 }
 
 function doPost(e) {
+  var upd = typeof updDispatch_ === 'function' ? updDispatch_('doPost', arguments) : null; // 渡した先では、配布センターから届いた版で動く（Updater.gs）
+  if (upd) return upd.value;
   var out;
   try {
     var req = JSON.parse(e.postData.contents);

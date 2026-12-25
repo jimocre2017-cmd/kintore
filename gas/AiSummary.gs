@@ -211,6 +211,8 @@ function aisPut_(name, t) {
 
 /** 本番：2タブを作り直す（トリガーからも呼ばれる） */
 function aiSummaryUpdate() {
+  var upd = typeof updDispatch_ === 'function' ? updDispatch_('aiSummaryUpdate', arguments) : null; // 渡した先では、配布センターから届いた版で動く（Updater.gs）
+  if (upd) return upd.value;
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) { Logger.log('他の処理が動いているため今回はスキップ'); return; }
   try {
