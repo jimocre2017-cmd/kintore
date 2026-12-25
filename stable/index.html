@@ -1,0 +1,2007 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>筋トレ記録</title>
+<meta name="theme-color" content="#121211">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-v2-192.png">
+<link rel="apple-touch-icon" href="icon-v2-192.png">
+<style>
+:root{
+  --bg:#f4f4f2; --surface:#ffffff; --surface-2:#f0efec; --line:#e2e1dc;
+  --ink:#141413; --ink-2:#55544f; --ink-3:#8a8983;
+  --accent:#2a78d6; --accent-ink:#ffffff; --accent-soft:#e3eefb;
+  --good:#1a7f4b; --danger:#c73a39; --danger-soft:#fbe7e7; --warn:#b26b00;
+  --radius:14px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121211; --surface:#1c1c1a; --surface-2:#262624; --line:#34332f;
+    --ink:#f5f4ef; --ink-2:#c3c2b7; --ink-3:#8f8e86;
+    --accent:#3987e5; --accent-ink:#ffffff; --accent-soft:#1d2d44;
+    --good:#3fb57a; --danger:#e66767; --danger-soft:#3a1f1f; --warn:#e0a030;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;font-size:16px}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+input,select{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+
+header{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;white-space:nowrap}
+header .date{color:var(--ink-2);font-size:14px;white-space:nowrap}
+.kpis{display:flex;gap:18px;margin-left:auto;flex-wrap:wrap}
+.kpi{display:flex;flex-direction:column;align-items:flex-end}
+.kpi b{font-size:20px;line-height:1.1}
+.kpi span{font-size:11px;color:var(--ink-3)}
+.navlink{display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border-radius:10px;background:var(--accent);color:var(--accent-ink);text-decoration:none;font-weight:600;white-space:nowrap}
+
+main{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:16px;padding:16px;padding-bottom:120px;max-width:1280px;margin:0 auto}
+@media (max-width:760px){ main{grid-template-columns:1fr} .kpis{margin-left:0;width:100%;justify-content:space-between} }
+/* 横長画面：左（種目）と右（セット記録）を別々にスクロール。ページ全体はスクロールしない */
+@media (min-width:761px){
+  html,body{height:100%;overflow:hidden}
+  main{height:calc(100dvh - var(--hh,64px) - var(--th,80px));padding-bottom:16px;align-items:stretch;box-sizing:border-box}
+  main>section{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  main>.panel{padding-right:4px}
+  main>.panel>*,main>.list>*{flex-shrink:0}
+}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.list h2,.panel h2,.card h3{margin:0 0 10px;font-size:13px;color:var(--ink-3);font-weight:600;letter-spacing:.04em}
+.group{margin-bottom:16px}
+.group-title{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:800;color:var(--ink);letter-spacing:.04em;margin:14px 2px 8px;padding:6px 10px;border-left:5px solid var(--accent);background:var(--accent-soft);border-radius:6px}
+.group:first-of-type .group-title{margin-top:6px}
+.exbtn{width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);margin-bottom:8px;min-height:58px}
+.exbtn .nm{font-weight:600;font-size:16px}
+.exbtn .sub{font-size:12px;color:var(--ink-3)}
+.exbtn .badge{margin-left:auto;min-width:32px;height:28px;border-radius:14px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;padding:0 8px;color:var(--ink-2)}
+.exbtn .badge.on{background:var(--accent);color:var(--accent-ink)}
+.exbtn.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset;background:var(--accent-soft)}
+.exsearch{position:sticky;top:-1px;z-index:3;display:flex;gap:6px;align-items:center;background:var(--surface);padding:2px 0 10px;margin-bottom:4px}
+.exsearch input{flex:1;min-width:0;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:inherit}
+.exsearch input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.exsearch button{flex:none;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);font-size:18px;color:var(--ink-2)}
+.exsearch button[hidden]{display:none}
+.srchnote{font-size:12px;color:var(--ink-3);margin:4px 0 10px}
+.progsel{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.progsel button{border:1px solid var(--line);background:var(--surface-2);border-radius:999px;padding:8px 12px;font-size:13px;font-weight:700;color:var(--ink-2)}
+.progsel button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.progcount{font-size:12px;color:var(--ink-3);font-weight:600}
+.prognote{font-size:12px;line-height:1.7;color:var(--ink-2);background:var(--surface-2);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.exbtn .stepno{flex:none;width:28px;height:28px;border-radius:50%;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:var(--ink-2)}
+.exbtn.done .stepno{background:var(--good);color:#fff}
+.exbtn.prog .sub{white-space:normal;line-height:1.5}
+.reflink{display:inline-block;margin-top:10px;font-size:14px;font-weight:700;color:var(--accent);text-decoration:none}
+.progstep{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--accent-soft);font-size:13px;line-height:1.7;color:var(--ink)}
+.progstep button{margin-top:8px;width:100%;height:48px;border-radius:10px;border:none;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:15px}
+.progend{margin-top:6px;font-weight:700;color:var(--good)}
+.addbtn{width:100%;padding:12px;border-radius:12px;border:1px dashed var(--ink-3);background:transparent;color:var(--ink-2);font-weight:600}
+
+.panel{display:flex;flex-direction:column;gap:14px}
+.ex-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.ex-head h2{font-size:24px;margin:0;color:var(--ink);letter-spacing:0}
+.tag{font-size:12px;padding:3px 8px;border-radius:8px;background:var(--surface-2);color:var(--ink-2)}
+.hint{font-size:13px;color:var(--ink-2);margin-top:6px}
+.prev{font-size:14px;color:var(--ink-2);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.prev .chip{background:var(--surface-2);border-radius:8px;padding:4px 8px;color:var(--ink)}
+.prev .lbl{font-weight:600;color:var(--ink-3);margin-right:4px}
+
+.steppers{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.stepper{border:1px solid var(--line);border-radius:14px;padding:10px;background:var(--surface-2)}
+.stepper .ttl{font-size:12px;color:var(--ink-3);margin-bottom:6px;display:flex;justify-content:space-between}
+.stepper .row{display:flex;align-items:center;gap:8px}
+.stepper button{width:64px;height:64px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-size:26px;font-weight:700;flex:none}
+.stepper button:active{transform:scale(.96)}
+.stepper input{flex:1;min-width:0;height:64px;text-align:center;font-size:34px;font-weight:700;border:none;background:transparent;border-radius:10px;font-variant-numeric:tabular-nums}
+.stepper input:focus{outline:2px solid var(--accent);background:var(--surface)}
+.stepper .unit{font-size:14px;color:var(--ink-2);flex:none;width:28px}
+.quick{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.quick button{width:auto;height:36px;font-size:14px;font-weight:600;padding:0 12px}
+
+.plus{width:100%;height:84px;border:none;border-radius:16px;background:var(--accent);color:var(--accent-ink);font-size:26px;font-weight:800;letter-spacing:.04em;display:flex;align-items:center;justify-content:center;gap:10px}
+.plus:active{transform:scale(.99)}
+.plus[disabled]{opacity:.6}
+.plus.running{background:var(--danger)}
+.swrow{display:flex;gap:8px;justify-content:center;margin-top:-4px}
+.linkbtn{background:transparent;border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-weight:600;color:var(--ink-2)}
+.preview{font-size:13px;color:var(--ink-2);text-align:center;margin-top:-6px}
+
+.sets{display:flex;flex-direction:column;gap:6px}
+.setrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--surface-2)}
+.setrow .no{font-weight:700;width:84px;flex:none;white-space:nowrap;color:var(--ink-2)}
+.setrow .val{font-weight:700;font-size:17px}
+.setrow .vol{font-size:12px;color:var(--ink-3)}
+.setrow .time{font-size:12px;color:var(--ink-3);margin-left:auto}
+.setrow .cancel{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--ink-2);min-width:64px}
+.setrow .cancel.arm{background:var(--danger);border-color:var(--danger);color:#fff}
+.empty{color:var(--ink-3);font-size:14px;padding:8px 2px}
+.rirrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;font-size:12px;color:var(--ink-3)}
+.rirrow span{flex:1 1 100%}
+.rirrow button{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:14px}
+.rirrow button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff);font-weight:700}
+.memoin{width:100%;height:48px;margin-top:12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0 12px;font-size:16px}
+.setrow{flex-wrap:wrap}
+.setrow .memo{flex-basis:100%;font-size:13px;color:var(--ink-2);padding-left:94px;white-space:pre-wrap;word-break:break-word}
+.setrow .memobtn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--ink-2)}
+.setrow .memoedit{flex-basis:100%;display:flex;gap:8px;padding-left:94px}
+.setrow .memoedit input{flex:1;min-width:0;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0 10px;font-size:16px}
+.setrow .memoedit button{height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:700}
+.setrow .memoedit .save{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.prevmemo{flex-basis:100%;font-size:13px;color:var(--ink-2)}
+@media (max-width:760px){ .setrow .memo,.setrow .memoedit{padding-left:0} }
+
+.today-parts{display:flex;flex-wrap:wrap;gap:8px}
+.pchip{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface)}
+.pchip b{display:block;font-size:14px}
+.pchip span{font-size:12px;color:var(--ink-2)}
+
+ 
+.timer{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;box-shadow:0 -6px 20px rgba(0,0,0,.08)}
+.timer .t{font-size:40px;font-weight:800;min-width:120px;font-variant-numeric:tabular-nums}
+.timer .bar{flex:1;height:10px;border-radius:5px;background:var(--surface-2);overflow:hidden;min-width:60px}
+.timer .bar i{display:block;height:100%;background:var(--accent);width:0}
+.timer button{height:52px;min-width:60px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);font-weight:700;padding:0 12px}
+.timer .lbl{font-size:12px;color:var(--ink-3);white-space:nowrap}
+.timer button{white-space:nowrap}
+.timer.idle .t{color:var(--ink-3)}
+.timer.done{background:var(--good);color:#fff}
+.timer.done .lbl,.timer.done .t{color:#fff}
+.timer.done button{background:rgba(255,255,255,.2);border-color:transparent;color:#fff}
+@media (max-width:760px){ .timer .t{font-size:30px;min-width:90px} .timer button{min-width:48px;padding:0 8px} }
+
+ 
+.modal{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px}
+.modal.open{display:flex}
+.modal .box{background:var(--surface);border-radius:18px;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:20px}
+.modal h3{margin:0 0 14px;font-size:18px;color:var(--ink)}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;color:var(--ink-3);margin-bottom:4px}
+.field input,.field select{width:100%;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);padding:0 12px;font-size:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;padding:10px 0}
+.check input{width:22px;height:22px}
+.actions{display:flex;gap:10px;justify-content:flex-end;margin-top:8px}
+.actions button{height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);font-weight:700}
+.actions .primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.adv{font-size:13px;color:var(--ink-2);background:var(--surface-2);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+
+.csprog{font-size:12px;color:var(--ink-3);margin-bottom:6px}.csq{margin:14px 0}.csq>label.ql{display:block;font-size:14px;font-weight:700;margin-bottom:6px}.csq input[type=text]{width:100%}.csprev{background:var(--surface-2);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--ink-2);margin:8px 0}.csflags .warn{margin-top:10px;padding:10px 12px;border-radius:10px;background:#fdecea;color:#8a1f11;font-size:13px}.csbanner{display:block;width:100%;text-align:left;padding:12px 14px;margin:0 0 10px;border:1px solid var(--accent);background:var(--accent-soft);border-radius:12px;font-size:14px;cursor:pointer}.csbanner small{display:block;color:var(--ink-3);margin-top:2px}.csrow2{display:flex;gap:8px;margin-top:6px}
+.visq{display:flex;gap:8px;margin-top:8px}.visrow{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line);font-size:14px}.visrow input{width:20px;height:20px;margin:0}.visrow small{color:var(--ink-3);margin-left:auto}.visgrp{font-size:12px;color:var(--ink-3);margin:12px 0 2px;font-weight:700}
+.pick{display:flex;flex-wrap:wrap;gap:8px}
+.pick label{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface-2);font-size:14px;cursor:pointer}
+.pick label.on{background:var(--accent-soft);border-color:var(--accent)}
+.pick label.dis{opacity:.4;pointer-events:none}
+.pick input{width:18px;height:18px;margin:0}
+.pick .gt{flex-basis:100%;font-size:11px;color:var(--ink-3);margin-top:4px}
+.secbtn{margin-left:auto;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--ink-2)}
+.tag.sub{background:transparent;border:1px dashed var(--ink-3)}
+.extags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.extags span{font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:2px 6px}
+.extags.pan{align-items:center;margin-top:8px;gap:6px}
+.extags.pan span{font-size:12px;padding:3px 8px}
+.tagnote{font-size:12px;color:var(--ink-3);margin:-4px 0 10px}
+.tagadd{display:flex;gap:8px;margin-top:12px}
+.tagadd input{flex:1;min-width:0}
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:40;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+.toast.show{opacity:1}
+.toast.err{background:var(--danger);color:#fff}
+.loading{padding:40px;text-align:center;color:var(--ink-3)}
+/* 部位ナビ：イラストで部位を選ぶ */
+.bodynav{position:static;z-index:3;margin:-14px -14px 12px;padding:12px 14px 10px;background:var(--surface);border-bottom:1px solid var(--line);border-radius:var(--radius) var(--radius) 0 0}
+/* 「すべて」の大きな部位一覧は固定せず、スクロールで流れる（種目リストを隠さない）。部位を選んだ後の細いバーだけ上に固定 */
+.bodynav.mini{position:sticky;top:-14px}
+@media (max-width:760px){ .bodynav.mini{position:static} }
+.bodynav-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:8px}
+.bodytile{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px 7px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);min-height:96px}
+.bodytile svg{width:42px;height:70px;display:block}
+.bodytile .lb{font-size:13px;font-weight:800;color:var(--ink);line-height:1.2;text-align:center;word-break:keep-all}
+.bodytile .ct{position:absolute;top:4px;right:4px;min-width:20px;height:20px;border-radius:10px;padding:0 5px;background:var(--good);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.bodytile.on{background:var(--accent-soft);border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.bodytile:active{transform:scale(.96)}
+.bodynav.mini{display:flex;gap:8px;padding:10px 14px}
+.bodybar{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:6px 12px 6px 8px;border:1px solid var(--accent);border-radius:14px;background:linear-gradient(180deg,var(--surface) 0%,var(--accent-soft) 100%);box-shadow:0 0 0 1px var(--accent) inset;text-align:left;min-height:60px}
+.bodybar svg{width:28px;height:46px;flex:none}
+.bodybar .bn{display:flex;flex-direction:column;min-width:0}
+.bodybar .bn b{font-size:20px;font-weight:800;line-height:1.15;color:var(--ink)}
+.bodybar .bn small{font-size:12px;color:var(--ink-2)}
+.bodybar .chg{margin-left:auto;font-size:13px;font-weight:700;color:var(--accent);white-space:nowrap}
+.bodyclr{flex:none;border:1px solid var(--line);background:var(--surface-2);border-radius:14px;padding:0 14px;font-weight:700;font-size:14px;color:var(--ink-2)}
+.bfig{--b1:#e2e1db;--b2:#cdccc5;--b3:#b6b5ad;--h1:#8cc2ff;--h2:#4a97ee;--h3:#2468c8;overflow:visible}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .bfig{--b1:#5d5c55;--b2:#4b4a44;--b3:#3a3934;--h1:#9ccbff;--h2:#4d9af0;--h3:#2a6fd0} }
+.bfig polygon{stroke-width:.35;stroke-linejoin:round}
+.bfig .b1{fill:var(--b1);stroke:var(--b1)} .bfig .b2{fill:var(--b2);stroke:var(--b2)} .bfig .b3{fill:var(--b3);stroke:var(--b3)}
+.bfig .h1{fill:var(--h1);stroke:var(--h1)} .bfig .h2{fill:var(--h2);stroke:var(--h2)} .bfig .h3{fill:var(--h3);stroke:var(--h3)}
+.bfig .hl{filter:drop-shadow(0 0 1.6px rgba(42,120,214,.55))}
+.bodytile{background:linear-gradient(180deg,var(--surface) 0%,var(--surface-2) 100%)}
+.bodytile.on{background:linear-gradient(180deg,var(--surface) 0%,var(--accent-soft) 100%)}
+.bodytile .allic{width:42px;height:70px;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:16px 2px}
+.bodytile .allic i{background:var(--ink-3);border-radius:4px;opacity:.55}
+.bodytile.on .allic i{background:var(--accent);opacity:1}
+.group-title .gic{width:22px;height:36px;flex:none}
+.tubeseg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.tubeseg button{border:1px solid var(--line);background:var(--surface-2);border-radius:14px;padding:12px;text-align:left;min-height:64px}
+.tubeseg button b{display:block;font-size:20px}
+.tubeseg button span{font-size:12px;color:var(--ink-2)}
+.tubeseg button.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset;background:var(--accent-soft)}
+/* AIトレーナー */
+.aibtn{display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border-radius:10px;border:none;background:linear-gradient(135deg,#6d5bd0,#2a78d6);color:#fff;font-weight:700;white-space:nowrap}
+.aibtn.quiet{background:none;color:var(--ink-3);font-weight:500;font-size:13px;padding:10px 8px;border:1px solid var(--line)}
+.spark{display:inline-block;font-size:1.05em}
+.modal .box.aibox{max-width:720px;padding:0;display:flex;flex-direction:column}
+.aihead{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:16px 20px;background:var(--surface);border-bottom:1px solid var(--line)}
+.aihead h3{margin:0}
+.aihead .spark{color:#6d5bd0}
+.aiclose{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font-size:16px}
+#aiBody{padding:16px 20px 20px}
+.aisec{margin-bottom:16px}
+.aisec label,.aisec .lbl{display:block;font-size:12px;font-weight:700;color:var(--ink-3);margin-bottom:6px;letter-spacing:.04em}
+.aimodes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.aimodes button{border:1px solid var(--line);background:var(--surface-2);border-radius:14px;padding:12px 10px;text-align:left;min-height:72px}
+.aimodes button b{display:block;font-size:15px}
+.aimodes button span{font-size:12px;color:var(--ink-2);line-height:1.5}
+.aimodes button.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset;background:var(--accent-soft)}
+@media (max-width:520px){ .aimodes{grid-template-columns:1fr} .aimodes button{min-height:0} }
+.aifocus{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
+.aifocus .bodytile{min-height:84px;padding:6px 4px}
+.aifocus .bodytile svg{width:34px;height:56px}
+.aifocus .bodytile .lb{font-size:12px}
+.airow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.aisec select,.aisec textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);padding:10px 12px;font:inherit;font-size:16px;color:var(--ink)}
+.aisec select{height:48px}
+.aisec textarea{min-height:72px;resize:vertical}
+.aigo{width:100%;height:60px;border:none;border-radius:14px;background:linear-gradient(135deg,#6d5bd0,#2a78d6);color:#fff;font-size:18px;font-weight:800}
+.aigo[disabled]{opacity:.6}
+.aimine{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+.aimine .it{display:flex;align-items:center;gap:8px;padding:8px 0;font-size:14px}
+.aimine .it b{flex:1}
+.aimine .it button{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:6px 10px;font-size:13px;color:var(--ink-2)}
+.aiload{padding:48px 12px;text-align:center;color:var(--ink-2)}
+.aiload .orb{width:56px;height:56px;margin:0 auto 16px;border-radius:50%;background:conic-gradient(#6d5bd0,#2a78d6,#8cc2ff,#6d5bd0);animation:aispin 1.2s linear infinite;-webkit-mask:radial-gradient(circle,transparent 55%,#000 57%);mask:radial-gradient(circle,transparent 55%,#000 57%)}
+@keyframes aispin{to{transform:rotate(360deg)}}
+.aimeta{font-size:12px;color:var(--ink-3);margin-bottom:10px}
+.aisum{font-size:15px;line-height:1.8;margin:0 0 14px}
+.ailist{margin:0 0 14px;padding-left:1.2em;font-size:14px;line-height:1.75;color:var(--ink)}
+.ailist li{margin-bottom:4px}
+.aiprog{border:1px solid var(--accent);border-radius:16px;overflow:hidden;margin-bottom:14px}
+.aiprog .ph{padding:12px 14px;background:var(--accent-soft)}
+.aiprog .ph b{font-size:18px}
+.aiprog .ph .pn{font-size:13px;color:var(--ink-2);margin-top:4px;line-height:1.6}
+.aiitem{display:flex;gap:10px;padding:12px 14px;border-top:1px solid var(--line)}
+.aiitem .no{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
+.aiitem .nm{font-weight:700}
+.aiitem .rx{font-size:14px;font-weight:700;color:var(--accent);margin-top:2px}
+.aiitem .pt{font-size:13px;color:var(--ink-2);margin-top:2px;line-height:1.6}
+.ainext{font-size:13px;line-height:1.7;background:var(--surface-2);border-radius:12px;padding:10px 12px;margin-bottom:14px}
+.aiwarn{font-size:12px;color:var(--ink-3);margin-bottom:12px}
+.aiacts{display:flex;gap:10px}
+.aiacts button{flex:1;height:52px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);font-weight:700}
+.aiacts .primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+/* アプリ版：同期状態 */
+.syncchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);border-radius:999px;padding:8px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.syncchip i{width:8px;height:8px;border-radius:50%;background:var(--good);display:inline-block}
+.syncchip.pend i{background:var(--warn)} .syncchip.off i{background:var(--ink-3)} .syncchip.err i{background:var(--danger)}
+.syncchip.err{color:var(--danger);border-color:var(--danger)}
+.setrow.pend{outline:1px dashed var(--warn);outline-offset:-1px}
+.pendtag{font-size:11px;color:var(--warn);font-weight:700;margin-left:6px}
+.failitem{font-size:13px;background:var(--surface-2);border-radius:10px;padding:8px 10px;margin-bottom:6px}
+.failitem b{color:var(--danger)}
+.setup{max-width:560px;margin:40px auto;padding:0 16px}
+.setup .card{line-height:1.8}
+
+/* YKトレーニング（山本KID化計画）カード */
+.ykcard{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:var(--radius);padding:12px;margin-top:16px}
+.ykcard>summary{list-style:none;cursor:pointer}
+.ykcard>summary::-webkit-details-marker{display:none}
+.ykchev{color:var(--ink-3);font-size:14px;transition:transform .15s}
+.ykcard[open] .ykchev{transform:rotate(180deg)}
+.ykcard[open]>.ykhead{margin-bottom:8px}
+.ykhead{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ykhead b{font-size:16px}
+.ykhead small{font-size:12px;color:var(--ink-3)}
+.ykphase{margin-left:auto;border:1px solid var(--line);background:var(--surface-2);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;color:var(--ink-2)}
+.ykphase.bulk{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.ykalert{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.ykalert span{font-size:12px;font-weight:700;color:var(--warn);background:var(--surface-2);border-radius:8px;padding:3px 8px}
+.ykgauges{display:grid;gap:6px;margin-bottom:10px}
+.ykg{display:grid;grid-template-columns:78px 1fr 64px;align-items:center;gap:8px;font-size:13px}
+.ykg .lb{font-weight:700;color:var(--ink-2);white-space:nowrap}
+.ykg .bar{height:10px;background:var(--surface-2);border-radius:6px;overflow:hidden}
+.ykg .bar i{display:block;height:100%;background:var(--accent);border-radius:6px}
+.ykg.full .bar i{background:var(--good)}
+.ykg.low .bar i{background:var(--warn)}
+.ykg .nm{text-align:right;color:var(--ink-3);font-size:12px}
+.ykshoulder{display:flex;align-items:center;gap:6px;margin-bottom:10px;font-size:12px;color:var(--ink-3)}
+.ykshoulder button{border:1px solid var(--line);background:var(--surface-2);border-radius:999px;padding:6px 10px;font-size:12px;font-weight:700;color:var(--ink-2)}
+.ykshoulder button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.ykshoulder button.on.warn{background:var(--warn);border-color:var(--warn)}
+.ykshoulder button.on.bad{background:var(--danger);border-color:var(--danger)}
+.ykgo{width:100%;border:0;border-radius:12px;background:var(--accent);color:var(--accent-ink);padding:13px 12px;font-size:15px;font-weight:800}
+.ykgo small{display:block;font-weight:600;opacity:.85;font-size:12px;margin-top:2px}
+.ykgo:disabled{opacity:.5}
+.ykplan{margin-top:8px;font-size:13px}
+.ykplan summary{cursor:pointer;color:var(--ink-2);font-weight:700}
+.ykplan ol{margin:8px 0 0;padding-left:20px;color:var(--ink-2);line-height:1.7}
+.ykplan li small{color:var(--ink-3)}
+.ykwarn{font-size:12px;color:var(--warn);margin-top:6px;line-height:1.6}
+.ykai{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px;font-size:13px;line-height:1.7}
+.ykai h4{margin:0 0 4px;font-size:14px}
+.ykai ul{margin:4px 0 8px;padding-left:18px;color:var(--ink-2)}
+.ykai .ph{background:var(--surface-2);border-radius:10px;padding:8px 10px;margin-top:6px}
+.ykai button{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;color:var(--ink-2)}
+.ykai button.go{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+</style>
+</head>
+<body>
+<header>
+  <h1>筋トレ記録</h1>
+  <span class="date" id="dateLbl"></span>
+  <div class="kpis">
+    <div class="kpi"><b class="num" id="kSets">0</b><span>セット</span></div>
+    <div class="kpi"><b class="num" id="kReps">0</b><span>レップ</span></div>
+    <div class="kpi"><b class="num" id="kVol">0</b><span>総負荷量 kg</span></div>
+    <div class="kpi"><b class="num" id="kSecs">0</b><span>秒</span></div>
+    <div class="kpi"><b class="num" id="kKcal">0</b><span id="kKcalLbl">推定 kcal</span></div>
+  </div>
+  <button class="syncchip" id="syncChip"><i></i><span>同期</span></button>
+  <a class="navlink" href="cardio.html">有酸素 →</a>
+  <a class="navlink" href="body.html">体組成 →</a>
+  <a class="navlink" href="meal.html">食事 →</a>
+  <a class="navlink" href="analytics.html">分析 →</a>
+  <button class="aibtn quiet" id="aiOpen" aria-label="AIトレーナー（トレーニングメニューの作成）" title="トレーニングメニューをAIに作ってもらう">AIトレーナー</button>
+</header>
+
+<main id="main">
+  <section class="list card" id="exList"><div class="loading">読み込み中…</div></section>
+  <section class="panel" id="panel"></section>
+</main>
+
+<div class="timer idle" id="timer">
+  <div>
+    <div class="lbl" id="tLbl">インターバル</div>
+    <div class="t" id="tVal">1:30</div>
+  </div>
+  <div class="bar"><i id="tBar"></i></div>
+  <button id="tMinus">−15</button>
+  <button id="tPlus">＋15</button>
+  <button id="tSkip">停止</button>
+</div>
+
+<div class="modal" id="addModal">
+  <div class="box">
+    <h3>種目を追加</h3>
+    <div class="field"><label>種目名</label><input id="fName" placeholder="例：ダンベルカール"></div>
+    <div class="grid2">
+      <div class="field"><label>メイン部位</label><select id="fPart"></select></div>
+      <div class="field"><label>器具</label><select id="fEquip"></select></div>
+</div>
+<div class="field"><label>付随部位（複数選択可・部位別の集計は0.5セット換算）</label><div class="pick" id="fSec"></div></div>
+    <div class="grid2">
+      <div class="field"><label>計測</label><select id="fMeasure"></select></div>
+      <div class="field"><label>負荷の記録方法</label><select id="fLoadType"></select></div>
+    </div>
+    <div class="field" id="fIntensityWrap"><label>強度（固定の表記）</label><input id="fIntensity"></div>
+    <div id="fLoadWrap">
+      <div class="grid3">
+        <div class="field"><label>最小kg</label><input id="fMin" type="number" inputmode="decimal" step="any"></div>
+        <div class="field"><label>最大kg</label><input id="fMax" type="number" inputmode="decimal" step="any"></div>
+        <div class="field"><label>刻みkg</label><input id="fStep" type="number" inputmode="decimal" step="any"></div>
+      </div>
+      <div class="field"><label>最初に表示するkg</label><input id="fDef" type="number" inputmode="decimal" step="any"></div>
+      <label class="check"><input type="checkbox" id="fBoth">両手に持つ（片手の重さを入力し、総負荷量は×2）</label>
+      <label class="check"><input type="checkbox" id="fInVol">総負荷量に含める（外すと重さは記録のみ）</label>
+    </div>
+    <div class="field"><label>タグ（任意・複数はカンマ区切り）</label><input id="fTags" placeholder="例：肩リハ, 自宅"></div>
+    <label class="check"><input type="checkbox" id="fLR">左右それぞれ行う（片側の回数・秒を入力し、集計で×2）</label>
+    <div class="adv" id="fNote"></div>
+    <div class="actions">
+      <button id="fCancel">キャンセル</button>
+      <button class="primary" id="fSave">追加する</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="secModal">
+<div class="box">
+<h3 id="secTitle">付随部位を編集</h3>
+<div class="adv">メイン部位は1セット、付随部位は0.5セットとして部位別に集計します（レップ・秒・総負荷量も0.5倍）。全体の合計は二重に数えません。保存すると過去の記録にも反映されます。</div>
+<div class="pick" id="secPick"></div>
+<div class="actions">
+<button id="secCancel">キャンセル</button>
+<button class="primary" id="secSave">保存</button>
+</div>
+</div>
+</div>
+
+<div class="modal" id="csModal">
+<div class="box" style="max-width:640px">
+<div class="csprog" id="csProg"></div>
+<h3 id="csTitle">カウンセリングシート</h3>
+<div class="adv" id="csIntro"></div>
+<div id="csBody"></div>
+<div class="csflags" id="csFlags"></div>
+<div class="actions">
+<button id="csLater">あとで</button>
+<button id="csBack">戻る</button>
+<button class="primary" id="csNext">次へ</button>
+</div>
+<div style="text-align:right;margin-top:8px"><button class="secbtn" id="csSkip" style="margin:0">このアプリでは不要（自分用など）</button></div>
+</div>
+</div>
+
+<div class="modal" id="visModal">
+<div class="box">
+<h3>種目の表示設定</h3>
+<div class="adv">使わない種目をオフにすると、一覧・おすすめ・プログラムの候補から外れます。過去の記録と集計はそのまま残り、いつでもオンに戻せます。持っていない器具をまとめてオフにすることもできます。</div>
+<div class="visq"><button type="button" id="visAllOn" class="secbtn">すべてオン</button><button type="button" id="visAllOff" class="secbtn">すべてオフ</button></div>
+<div class="adv" style="margin:10px 0 4px">器具でまとめて切り替え（タップで、その器具の種目を全部オン／オフ）</div>
+<div class="pick" id="visEq"></div>
+<div id="visList" style="margin-top:12px"></div>
+<div class="actions">
+<button id="visCancel">キャンセル</button>
+<button class="primary" id="visSave">保存</button>
+</div>
+</div>
+</div>
+
+<div class="modal" id="tagModal">
+<div class="box">
+<h3 id="tagTitle">タグを編集</h3>
+<div class="adv">タグを付けると、一覧の上のタグボタンで絞り込めます（複数選ぶと全部を含む種目だけ）。順番や目安は「タグ設定」シートで設定できます。</div>
+<div class="pick" id="tagPick"></div>
+<div class="tagadd field"><input id="tagNew" placeholder="新しいタグ（例：脚の日）"><button id="tagNewAdd" class="secbtn" style="margin:0">追加</button></div>
+<div class="actions">
+<button id="tagCancel">キャンセル</button>
+<button class="primary" id="tagSave">保存</button>
+</div>
+</div>
+</div>
+
+<div class="modal" id="failModal">
+  <div class="box">
+    <h3>送信できなかった操作</h3>
+    <div class="adv">サーバー側で受け付けられなかった操作です（例：種目が削除された）。内容を確認して、もう一度送るか破棄してください。</div>
+    <div id="failList"></div>
+    <div class="actions">
+      <button id="failDrop">破棄する</button>
+      <button id="failRetry">もう一度送る</button>
+      <button class="primary" id="failClose">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="aiModal">
+  <div class="box aibox">
+    <div class="aihead"><h3><span class="spark">✦</span> AIトレーナー</h3><button class="aiclose" id="aiClose" aria-label="閉じる">✕</button></div>
+    <div id="aiBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="cardio-lib.js"></script>
+<script src="api.js"></script>
+<script src="coach.js"></script>
+<script src="roadmap-lib.js"></script>
+<script src="advice.js"></script>
+<script src="guide.js"></script>
+<script src="yk-lib.js"></script>
+<script src="counsel-lib.js"></script>
+<script src="ex-search-lib.js"></script>
+<script>
+var RIR_OPTS = ['0','1〜2','3以上']; // 余力（RIR）。Apps Script の RIR_OPTS と同じ
+var APP = { q:'', navOpen:false, data:null, sel:null, vals:{}, memo:{}, rir:{}, busy:false, armed:null, tags:[] };
+try { APP.tags = JSON.parse(localStorage.getItem('kt_tags') || '[]') || []; } catch(e){ APP.tags = []; }
+try { APP.grp = localStorage.getItem('kt_grp') || ''; } catch(e){ APP.grp = ''; }
+/* タグ：種目ごとのタグで絞り込み（複数選択＝すべて含む種目だけ）。
+ * 「タグ設定」シートに順番・目安があるタグは、その順で STEP 表示して「次へ」で進める */
+function allTags(){
+  var out = [], d = APP.data; if (!d) return out;
+  (d.programs||[]).forEach(function(p){ if (out.indexOf(p.name)<0) out.push(p.name); });
+  (d.exercises||[]).forEach(function(e){ (e.tags||[]).forEach(function(t){ if (out.indexOf(t)<0) out.push(t); }); });
+  return out;
+}
+function tagSetting(t){ return ((APP.data && APP.data.programs)||[]).filter(function(p){ return p.name===t; })[0] || null; }
+function saveTags(){ try { localStorage.setItem('kt_tags', JSON.stringify(APP.tags)); } catch(e){} }
+function pruneTags(){
+  var all = allTags(), n = APP.tags.length;
+  APP.tags = APP.tags.filter(function(t){ return all.indexOf(t)>=0; });
+  if (APP.tags.length!==n) saveTags();
+}
+function hasAllTags(e){ var t = e.tags||[]; return APP.tags.every(function(x){ return t.indexOf(x)>=0; }); }
+// 選択中タグの表示内容。null＝タグ未選択。setting があれば STEP 表示
+function tagView(){
+  if (!APP.data || !APP.tags.length) return null;
+  var exs = APP.data.exercises.filter(hasAllTags);
+  var S = null; APP.tags.some(function(t){ S = tagSetting(t); return !!S; });
+  var items = [], seen = {};
+  if (S) S.items.forEach(function(it){
+    var e = exById(it.exId);
+    if (e && !seen[e.id] && hasAllTags(e)){ seen[e.id] = 1; items.push({ exId:e.id, note:it.note||'' }); }
+  });
+  exs.forEach(function(e){ if (!seen[e.id]){ seen[e.id] = 1; items.push({ exId:e.id, note:'' }); } });
+  return { setting:S, items:items, title:APP.tags.join(' ＋ ') };
+}
+function toggleTag(t){
+  if (!t) APP.tags = [];
+  else { var i = APP.tags.indexOf(t); if (i>=0) APP.tags.splice(i,1); else APP.tags.push(t); }
+  saveTags();
+  var V = tagView();
+  renderList();
+  if (V && V.items.length){
+    var inList = V.items.some(function(it){ return it.exId===APP.sel; });
+    if (V.setting){
+      var next = V.items.filter(function(it){ return !(APP.data.todaySets[it.exId]||[]).length; })[0] || V.items[0];
+      select(next.exId);
+    } else if (!inList) select(V.items[0].exId);
+    else renderPanel();
+  } else renderPanel();
+}
+
+ 
+var call = KT.call; // 端末に保存→オンライン時に自動送信（api.js）
+
+ 
+function $(id){ return document.getElementById(id); }
+// ヘッダーと下のタイマーの高さを測り、左右パネルの高さ計算（--hh / --th）に使う
+function fitPanes(){
+  var hd = document.querySelector('header'), tm = document.querySelector('.timer'), r = document.documentElement.style;
+  if (hd) r.setProperty('--hh', hd.offsetHeight+'px');
+  if (tm) r.setProperty('--th', tm.offsetHeight+'px');
+}
+window.addEventListener('resize', fitPanes);
+if (window.ResizeObserver) document.addEventListener('DOMContentLoaded', function(){
+  var ro = new ResizeObserver(fitPanes);
+  ['header','.timer'].forEach(function(s){ var el = document.querySelector(s); if (el) ro.observe(el); });
+});
+setTimeout(fitPanes, 0);
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function fmt(n){ n = Number(n)||0; return (Math.round(n*10)/10).toLocaleString('ja-JP'); }
+function fmtKg(n){ n=Number(n)||0; return (Math.round(n*100)/100).toString(); }
+function toast(msg, err){
+  var t=$('toast'); t.textContent=msg; t.className='toast show'+(err?' err':'');
+  clearTimeout(toast._t); toast._t=setTimeout(function(){ t.className='toast'+(err?' err':''); }, err?4000:1600);
+}
+function uuid(){
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);});
+}
+function exById(id){ return (APP.data.exercises||[]).filter(function(e){return e.id===id;})[0]; }
+function hasLoad(ex){ return ex.loadType==='kg' || ex.loadType==='加重'; }
+
+/* チューブ：本数で強度を選ぶ（シングル＝低負荷／ダブル＝高負荷） */
+var TUBE_OPTS = ['シングル（低負荷）', 'ダブル（高負荷）'];
+function isTube(ex){ return ex && ex.loadType==='強度固定' && ex.equipment==='チューブ'; }
+function tubeShort(v){ v = String(v||''); return v.indexOf('ダブル')===0 ? 'ダブル' : v.indexOf('シングル')===0 ? 'シングル' : v; }
+function setLabel(ex, s){
+  var core;
+  if (ex.measure==='秒') core = s.secs+'秒';
+  else if (ex.loadType==='kg') core = fmtKg(s.load)+'kg × '+s.reps+'回';
+  else if (ex.loadType==='加重') core = (s.load>0 ? '+'+fmtKg(s.load)+'kg × ' : '')+s.reps+'回';
+  else core = s.reps+'回';
+  if (isTube(ex) && s.intensity) core += '・'+tubeShort(s.intensity);
+  return core;
+}
+function exHint(ex){
+  var h=[];
+  if (ex.loadType==='kg' && ex.inVol===false) h.push('重さ（kg）は記録のみ（総負荷量には含めません）');
+  else if (ex.loadType==='kg') h.push(ex.wMult>1 ? '片手の重さを入力（総負荷量は両手で×'+ex.wMult+'）' : '重さ（kg）を入力');
+  if (ex.loadType==='加重') h.push('加重した時だけkgを入力（0なら総負荷量に含めません）');
+  if (isTube(ex)) h.push('チューブの本数を選択（シングル＝低負荷／ダブル＝高負荷）／総負荷量には含めません');
+  else if (ex.loadType==='強度固定') h.push('強度：'+(ex.intensity||'固定')+'／総負荷量には含めません');
+  if (ex.loadType==='なし' && ex.measure==='秒') h.push('秒で記録（総負荷量には含めません）');
+  if (ex.rMult>1) h.push('片側の'+(ex.measure==='秒'?'秒数':'回数')+'を入力（集計は左右×'+ex.rMult+'）');
+  if (ex.rMult>1 && ex.measure==='秒') h.push('スタートで片側ずつカウントダウン（持ち替え'+swSwitchSecs()+'秒）');
+  return h.join('／');
+}
+
+ 
+function setDateLabel(){
+  var dt = APP.data.today.split('/');
+  $('dateLbl').textContent = dt[0]+'年'+(+dt[1])+'月'+(+dt[2])+'日（'+'日月火水木金土'.charAt(new Date(+dt[0],+dt[1]-1,+dt[2]).getDay())+'）';
+}
+function showSetup(msg){
+  document.querySelector('main').outerHTML = '<div class="setup"><div class="card"><h3 style="margin-top:0">アプリ版の設定</h3>'
+    + (msg ? '<p style="color:var(--danger)">'+esc(msg)+'</p>' : '')
+    + '<p>パソコンやタブレットで、いつもの記録ページ（Googleログイン版）を開き、右上の「📱 アプリ版」を押してください。表示されたQRコードをこのスマホで読み取るか、リンクを開くと自動で設定されます。</p>'
+    + '<p style="font-size:13px;color:var(--ink-3)">Android：設定後、Chromeのメニューから「アプリをインストール」（または「ホーム画面に追加」）を押すと、アプリとして使えます。</p>'
+    + '<h4 style="margin:14px 0 4px">iPhone の場合</h4>'
+    + '<ol style="font-size:14px;padding-left:20px;margin:0">'
+    + '<li>このページを Safari で開き、共有ボタン（□に↑）→「ホーム画面に追加」</li>'
+    + '<li>ホーム画面にできた「筋トレ」アイコンから開く</li>'
+    + '<li>設定用リンクをコピーして、下の欄に貼り付けて「設定する」</li></ol>'
+    + '<p style="font-size:13px;color:var(--ink-3)">iPhone はホーム画面のアプリと Safari で保存場所が別のため、アイコンから開いたこの画面で貼り付けてください。</p>'
+    + '<input id="setupPaste" type="url" placeholder="設定用リンクを貼り付け" style="width:100%;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);box-sizing:border-box">'
+    + '<button id="setupGo" style="margin-top:8px;width:100%;padding:12px;border-radius:12px;font-weight:700">設定する</button></div></div>';
+  var go = $('setupGo');
+  if (go) go.onclick = function(){
+    if (KT.configureFromLink($('setupPaste').value)) location.reload();
+    else toast('リンクを読み取れませんでした。「#setup=」を含む設定用リンク全体を貼り付けてください', true);
+  };
+}
+function init(){
+  if (!KT.configured()) { showSetup(); return; }
+  call('getInitData').then(function(d){
+    APP.data = d;
+    ykReinject();
+    var dt = d.today.split('/');
+    $('dateLbl').textContent = dt[0]+'年'+(+dt[1])+'月'+(+dt[2])+'日（'+'日月火水木金土'.charAt(new Date(+dt[0],+dt[1]-1,+dt[2]).getDay())+'）';
+    Timer.base = Number(d.settings['インターバル秒'])||90;
+    Timer.renderIdle();
+    renderSummary();
+    renderList();
+    var first = d.exercises[0];
+    if (first) select(first.id); else renderPanel();
+  }).catch(function(e){
+    if (e.auth) { KT.clearConfig(); showSetup('合言葉が一致しません。設定をやり直してください。'); return; }
+    $('exList').innerHTML = '<div class="loading">'+(e.offline ? 'オフラインです。初回だけはインターネットにつながった状態で開いてください。' : '読み込みに失敗しました：'+esc(e.message))+'</div>';
+  });
+}
+
+function renderSummary(){
+  var t = APP.data.todaySummary.total;
+  $('kSets').textContent = fmt(t.sets);
+  $('kReps').textContent = fmt(t.reps);
+  $('kVol').textContent = fmt(t.vol);
+  $('kSecs').textContent = fmt(t.secs);
+  // 消費カロリー：大きい数字＝筋トレ＋有酸素の合計。有酸素がある日だけ内訳を小さく添える（古いデータには kcalTotal が無いので kcal に戻す）
+  var kS = t.kcalStrength != null ? t.kcalStrength : (t.kcal||0), kC = t.kcalCardio||0;
+  $('kKcal').textContent = fmt(t.kcalTotal != null ? t.kcalTotal : (t.kcal||0));
+  $('kKcalLbl').textContent = kC ? '消費kcal（筋'+fmt(kS)+'・有'+fmt(kC)+'）' : '推定 kcal';
+}
+
+// ===== 種目の検索窓 =====
+// 検索窓は一度だけ作って残し、下の一覧だけを描き直す（日本語入力の変換中に入力欄が消えないように）
+function listHost(){
+  var el = $('exList');
+  if (!$('exSearch')){
+    el.innerHTML = '<div class="exsearch"><input id="exSearch" type="search" enterkeyhint="search" autocomplete="off" placeholder="種目を検索（例：フェイスプル／肩 チューブ）" aria-label="種目を検索">'
+      + '<button id="exSearchClr" aria-label="検索を消す" hidden>×</button></div><div id="exListBody"></div>';
+    var inp = $('exSearch'), clr = $('exSearchClr');
+    inp.value = APP.q || '';
+    inp.addEventListener('input', function(){ APP.q = inp.value; clr.hidden = !APP.q; renderList(); });
+    inp.addEventListener('keydown', function(ev){
+      if (ev.key === 'Escape'){ clearSearch(); }
+      else if (ev.key === 'Enter' && !ev.isComposing){ var hits = searchHits(); if (hits.length === 1){ inp.blur(); select(hits[0].id); } else inp.blur(); }
+    });
+    clr.addEventListener('click', function(){ clearSearch(); inp.focus(); });
+  }
+  $('exSearchClr').hidden = !APP.q;
+  return $('exListBody');
+}
+function clearSearch(){ APP.q = ''; var i = $('exSearch'); if (i) i.value = ''; renderList(); }
+function searchHits(){ return ExSearch.filter((APP.data && APP.data.exercises) || [], APP.q); }
+function renderSearch(){
+  var d = APP.data, hits = searchHits();
+  var partGroup = {}; d.parts.forEach(function(p){ partGroup[p.part]=p.group; });
+  var h = '<h2>検索結果　<span class="progcount">'+hits.length+' 種目</span></h2>';
+  if (!hits.length) h += '<div class="empty">「'+esc(APP.q)+'」に当てはまる種目がありません</div>'
+    + '<div class="srchnote">表示設定でオフにした種目は出てきません。新しい種目は下の「＋ 種目を追加」から登録できます。</div>';
+  else h += '<div class="srchnote">部位やタグの絞り込みに関係なく、すべての表示中の種目から探しています</div>';
+  hits.forEach(function(e){
+    var n = (d.todaySets[e.id]||[]).length;
+    h += '<button class="exbtn'+(APP.sel===e.id?' sel':'')+'" data-ex="'+esc(e.id)+'">'
+      + '<div><div class="nm">'+esc(e.name)+'</div><div class="sub">'+esc(partGroup[e.part] && partGroup[e.part]!==e.part ? partGroup[e.part]+'／' : '')+esc(e.part)+((e.secondary||[]).length ? '＋'+esc(e.secondary.join('・')) : '')+'・'+esc(e.equipment)+'</div>'
+      + ((e.tags||[]).length ? '<div class="extags">'+e.tags.map(function(t){ return '<span>#'+esc(t)+'</span>'; }).join('')+'</div>' : '')+'</div>'
+      + '<div class="badge'+(n?' on':'')+'">'+n+'</div></button>';
+  });
+  h += '<button class="addbtn" id="openAdd">＋ 種目を追加</button>';
+  listHost().innerHTML = h;
+  bindListCommon();
+  $('openAdd').addEventListener('click', function(){ openAdd(); var f = $('fName'); if (f && !f.value) f.value = APP.q; });
+}
+
+function renderList(){
+  if (APP.q && String(APP.q).trim()){ renderSearch(); return; }
+  var d = APP.data, groups = {}, gorder = [];
+  var partGroup = {}; d.parts.forEach(function(p){ partGroup[p.part]=p.group; if (gorder.indexOf(p.group)<0) gorder.push(p.group); });
+  pruneTags();
+  var V = tagView();
+  d.exercises.forEach(function(e){
+    if (V && !hasAllTags(e)) return;
+    var g = partGroup[e.part] || 'その他';
+    if (gorder.indexOf(g)<0) gorder.push(g);
+    (groups[g]=groups[g]||[]).push(e);
+  });
+  var h = '';
+  var tags = allTags();
+  if (tags.length){
+    h += '<div class="progsel"><button data-tag="" class="'+(V?'':'on')+'">すべて</button>'
+      + tags.map(function(t){ return '<button data-tag="'+esc(t)+'" class="'+(APP.tags.indexOf(t)>=0?'on':'')+'">#'+esc(t)+'</button>'; }).join('') + '</div>';
+    if (V && APP.tags.length>1) h += '<div class="tagnote">選択したタグをすべて含む種目だけを表示しています</div>';
+  }
+  if (V && V.setting){
+    var P = V.setting, items = V.items, done = items.filter(function(it){ return (d.todaySets[it.exId]||[]).length; }).length;
+    h += '<h2>'+esc(V.title)+'　<span class="progcount">'+done+' / '+items.length+' 実施</span></h2>';
+    if (P.note) h += '<div class="prognote">'+esc(P.note)+'</div>';
+    if (!items.length) h += '<div class="empty">該当する種目がありません</div>';
+    items.forEach(function(it, i){
+      var e = exById(it.exId), n = (d.todaySets[e.id]||[]).length;
+      h += '<button class="exbtn prog'+(APP.sel===e.id?' sel':'')+(n?' done':'')+'" data-ex="'+esc(e.id)+'">'
+        + '<span class="stepno">'+(n?'✓':(i+1))+'</span>'
+        + '<div><div class="nm">'+esc(e.name)+'</div><div class="sub">'+esc(it.note || (e.part+'・'+e.equipment))+'</div></div>'
+        + '<div class="badge'+(n?' on':'')+'">'+n+'</div></button>';
+    });
+    h += '<div style="margin-top:16px"><h2>今日の部位別</h2><div class="today-parts" id="todayParts"></div></div>';
+    listHost().innerHTML = h + ykCardHtml();
+    bindListCommon();
+    renderTodayParts();
+    return;
+  }
+  var shown = gorder.filter(function(g){ return groups[g]; });
+  if (APP.grp && shown.indexOf(APP.grp)<0) APP.grp = '';
+  if (shown.length > 1 && APP.grp && !APP.navOpen){
+    var gn = 0; groups[APP.grp].forEach(function(e){ gn += (d.todaySets[e.id]||[]).length; });
+    h = '<div class="bodynav mini"><button class="bodybar" id="grpOpen" aria-label="部位を変更">'
+      + bodySvg(APP.grp) + '<span class="bn"><b>'+esc(APP.grp)+'</b><small>'+groups[APP.grp].length+' 種目'+(gn?'・今日 '+gn+' セット':'')+'</small></span>'
+      + '<span class="chg">部位を変更 ▾</span></button>'
+      + '<button class="bodyclr" data-grp="" aria-label="すべて表示">すべて</button></div>' + h;
+  } else if (shown.length > 1){
+    var nav = '<button class="bodytile'+(APP.grp?'':' on')+'" data-grp=""><span class="allic"><i></i><i></i><i></i><i></i></span><span class="lb">すべて</span></button>';
+    shown.forEach(function(g){
+      var n = 0; groups[g].forEach(function(e){ n += (d.todaySets[e.id]||[]).length; });
+      nav += '<button class="bodytile'+(APP.grp===g?' on':'')+'" data-grp="'+esc(g)+'" aria-pressed="'+(APP.grp===g)+'">'
+        + bodySvg(g) + '<span class="lb">'+esc(g)+'</span>' + (n ? '<span class="ct num">'+n+'</span>' : '') + '</button>';
+    });
+    h = '<div class="bodynav"><div class="bodynav-grid">'+nav+'</div></div>' + h;
+  }
+  var cnt = 0; shown.forEach(function(g){ if (!APP.grp || APP.grp===g) cnt += groups[g].length; });
+  if (!APP.grp || APP.navOpen || V) h += '<h2>'+(V ? esc(V.title) : (APP.grp ? esc(APP.grp)+'の種目' : '種目'))+'　<span class="progcount">'+cnt+' 種目</span></h2>';
+  if (V && !V.items.length) h += '<div class="empty">該当する種目がありません</div>';
+  gorder.forEach(function(g){
+    if (!groups[g]) return;
+    if (APP.grp && APP.grp!==g) return;
+    h += '<div class="group">'+(APP.grp ? '' : '<div class="group-title">'+bodySvg(g,'gic')+esc(g)+'</div>');
+    groups[g].forEach(function(e){
+      var n = (d.todaySets[e.id]||[]).length;
+      h += '<button class="exbtn'+(APP.sel===e.id?' sel':'')+'" data-ex="'+esc(e.id)+'">'
+        + '<div><div class="nm">'+esc(e.name)+'</div><div class="sub">'+esc(e.part)+((e.secondary||[]).length ? '＋'+esc(e.secondary.join('・')) : '')+'・'+esc(e.equipment)+'</div>'
+        + ((e.tags||[]).length ? '<div class="extags">'+e.tags.map(function(t){ return '<span>#'+esc(t)+'</span>'; }).join('')+'</div>' : '')+'</div>'
+        + '<div class="badge'+(n?' on':'')+'">'+n+'</div></button>';
+    });
+    h += '</div>';
+  });
+  h += '<button class="addbtn" id="openAdd">＋ 種目を追加</button><button class="addbtn" id="openVis" style="margin-top:8px">種目の表示設定（オン／オフ）</button><button class="addbtn" id="openCs" style="margin-top:8px">カウンセリングシート（回答・見直し）</button>';
+  h += '<div style="margin-top:16px"><h2>今日の部位別</h2><div class="today-parts" id="todayParts"></div></div>';
+  listHost().innerHTML = purposeCardHtml() + counselBannerHtml() + h + ykCardHtml();
+  bindPurposeCard();
+  bindListCommon();
+  $('openAdd').addEventListener('click', openAdd);
+  $('openVis').addEventListener('click', openVis);
+  $('openCs').addEventListener('click', function(){ openCounsel(); });
+  var cb = $('csBanner'); if (cb) cb.addEventListener('click', function(){ openCounsel(); });
+  renderTodayParts();
+}
+// ===== 部位イラスト（ローポリ風） =====
+// 部位グループ名から、正面／背面のどちらで、どの筋肉を強調するかを決める（名前の一部一致）
+function groupRegions(g){
+  g = String(g||'');
+  if (/全身/.test(g)) return {view:'front', on:['trap','sh','chest','abs','obl','arm','fa','hip','thigh','calf']};
+  if (/前腕|握|手首|グリップ/.test(g)) return {view:'front', on:['fa']};
+  if (/三頭/.test(g)) return {view:'back', on:['arm']};
+  if (/背|広背|僧帽/.test(g)) return {view:'back', on:['back','low','trap']};
+  if (/胸/.test(g)) return {view:'front', on:['chest']};
+  if (/肩|三角/.test(g)) return {view:'front', on:['sh']};
+  if (/腕|二頭|上腕/.test(g)) return {view:'front', on:['arm']};
+  if (/腹|体幹|コア/.test(g)) return {view:'front', on:['abs','obl']};
+  if (/尻|臀|ヒップ/.test(g)) return {view:'back', on:['hip']};
+  if (/ふくらはぎ|カーフ/.test(g)) return {view:'back', on:['calf']};
+  if (/脚|足|下半身|もも|レッグ/.test(g)) return {view:'front', on:['hip','thigh','calf']};
+  return {view:'front', on:[]};
+}
+// 左半身の面（部位:陰影1〜3:座標）。右半身は左右反転し、1段暗くして立体感を出す
+var POLY_COMMON = [
+  'head:1:30,1 24.5,3.5 23.5,10 30,8','head:2:30,8 23.5,10 25.5,16 30,18',
+  'neck:2:27,16.5 30,18 30,22 26,21',
+  'trap:1:26,21 30,22 30,24 20,24.5',
+  'sh:1:20,24.5 14,26.5 12.3,32 18,30','sh:2:18,30 12.3,32 13,38 18,35','sh:1:20,24.5 18,30 22,27.5',
+  'arm:1:13,38 18,35 17,44 12,46','arm:2:12,46 17,44 15.5,50 11,51','arm:3:18,35 20,38.5 17,44',
+  'fa:1:11,51 15.5,50 14,60 9,61','fa:2:9,61 14,60 12,67 8.5,67',
+  'hand:2:8.5,67 12,67 12.2,72 9,73',
+  'thigh:1:21,60 30,62.5 28,70 20,72','thigh:2:20,72 28,70 27,79 21,80','thigh:3:30,62.5 30,67 28,70','thigh:2:21,80 27,79 26.5,83 21.5,83.5',
+  'calf:1:21.5,83.5 26.5,83 26,91 22.5,92','calf:2:22.5,92 26,91 25.5,96 23,96',
+  'foot:3:23,96 25.5,96 27,99.3 21,99.3'
+];
+var POLY_FRONT = [
+  'chest:1:22,27.5 30,25.5 30,34 21,36','chest:2:22,27.5 18,30 18,35 21,36','chest:3:21,36 30,34 30,38 24,39',
+  'abs:1:24,39 30,38 30,45 24.2,45','abs:2:24.2,45 30,45 30,52 24.6,52','abs:1:24.6,52 30,52 30,58 26,57',
+  'obl:2:21,36 24,39 24.2,45 21,46.5','obl:3:21,46.5 24.2,45 24.6,52 22,53.5',
+  'hip:2:22,53.5 26,57 30,58 30,62.5 21,60'
+];
+var POLY_BACK = [
+  'back:1:22,27.5 30,25.5 30,36 22,34','back:2:22,27.5 18,30 18,35 22,34',
+  'back:1:18,35 22,34 24,45 21,46.5','back:2:22,34 30,36 30,46 24,45',
+  'low:1:24,45 30,46 30,55 25,54','low:3:21,46.5 24,45 25,54 22,53.5',
+  'hip:1:22,53.5 25,54 30,55 30,63 21,61','hip:2:21,61 30,63 29.5,66.5 21,65.5'
+];
+function bodySvg(g, cls){
+  var R = groupRegions(g), on = {}; R.on.forEach(function(k){ on[k]=1; });
+  var list = POLY_COMMON.concat(R.view==='back' ? POLY_BACK : POLY_FRONT);
+  var base = '', hi = '';
+  list.forEach(function(q){
+    var m = q.split(':'), k = m[0], sh = +m[1], pts = m[2];
+    var mir = pts.split(' ').map(function(xy){ var c = xy.split(','); return (60 - +c[0]).toFixed(1)+','+c[1]; }).join(' ');
+    var pre = on[k] ? 'h' : 'b';
+    var poly = '<polygon class="'+pre+sh+'" points="'+pts+'"/><polygon class="'+pre+Math.min(sh+1,3)+'" points="'+mir+'"/>';
+    if (on[k]) hi += poly; else base += poly;
+  });
+  return '<svg class="bfig '+(cls||'')+'" viewBox="0 0 60 100" aria-hidden="true">'+base+'<g class="hl">'+hi+'</g></svg>';
+}
+function saveGrp(){ try { localStorage.setItem('kt_grp', APP.grp||''); } catch(e){} }
+function setGrp(g){
+  APP.grp = (APP.grp===g && !APP.navOpen) ? '' : g; APP.navOpen = false; saveGrp(); renderList();
+  var el = $('exList'); if (el && window.innerWidth > 760) el.scrollTop = 0;
+}
+
+function bindListCommon(){
+  Array.prototype.forEach.call(document.querySelectorAll('.exbtn'), function(b){
+    b.addEventListener('click', function(){ select(b.getAttribute('data-ex')); });
+  });
+  var go = $('grpOpen'); if (go) go.addEventListener('click', function(){ APP.navOpen = true; renderList(); var el = $('exList'); if (el) el.scrollTop = 0; });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-grp]'), function(b){
+    b.addEventListener('click', function(){ setGrp(b.getAttribute('data-grp')); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-tag]'), function(b){
+    b.addEventListener('click', function(){ toggleTag(b.getAttribute('data-tag')); });
+  });
+  ykBind();
+}
+
+function renderTodayParts(){
+  var el = $('todayParts'); if (!el) return;
+  var ps = APP.data.todaySummary.parts;
+  if (!ps.length){ el.innerHTML = '<div class="empty">まだ記録がありません</div>'; return; }
+  el.innerHTML = ps.map(function(p){
+    var sub = p.sets+'セット・'+fmt(p.reps)+'回';
+    if (p.vol) sub += '・'+fmt(p.vol)+'kg';
+    if (p.secs) sub += '・'+fmt(p.secs)+'秒';
+    return '<div class="pchip"><b>'+esc(p.part)+'</b><span class="num">'+sub+'</span></div>';
+  }).join('');
+}
+
+ 
+function initialVals(ex){
+  var today = APP.data.todaySets[ex.id]||[];
+  var src = today.length ? today[today.length-1] : (APP.data.prev[ex.id] ? APP.data.prev[ex.id].sets[APP.data.prev[ex.id].sets.length-1] : null);
+  return {
+    load: src && hasLoad(ex) ? src.load : ex.def,
+    reps: src && src.reps ? src.reps : 10,
+    secs: src && src.secs ? src.secs : 30,
+    intensity: isTube(ex) ? (src && TUBE_OPTS.indexOf(src.intensity)>=0 ? src.intensity : TUBE_OPTS[0]) : ''
+  };
+}
+
+function select(id){
+  var ex = exById(id); if (!ex) return;
+  if (SW.state!=='idle' && id!==SW.exId){ toast('計測中です。先にストップするか「計測をやめる」を押してください', true); return; }
+  var changed = APP.sel !== id;
+  APP.sel = id;
+  if (!APP.vals[id]) APP.vals[id] = initialVals(ex);
+  Array.prototype.forEach.call(document.querySelectorAll('.exbtn'), function(b){ b.classList.toggle('sel', b.getAttribute('data-ex')===id); });
+  renderPanel();
+  if (window.innerWidth <= 760) $('panel').scrollIntoView({behavior:'smooth'});
+  else if (changed) $('panel').scrollTop = 0;
+}
+
+function renderPanel(){
+  var ex = APP.sel && exById(APP.sel);
+  var p = $('panel');
+  if (!ex){ p.innerHTML = '<div class="card empty">種目を選んでください</div>'; return; }
+  var v = APP.vals[ex.id];
+  var prev = APP.data.prev[ex.id];
+  var h = '<div class="card">'
+    + '<div class="ex-head"><h2>'+esc(ex.name)+'</h2><span class="tag">'+esc(ex.part)+'</span><span class="tag">'+esc(ex.equipment)+'</span>'
+    + (ex.loadType==='強度固定' && !isTube(ex) ? '<span class="tag">'+esc(ex.intensity)+'</span>' : '')
+    + (ex.secondary||[]).map(function(s){ return '<span class="tag sub">＋'+esc(s)+'</span>'; }).join('')
+    + '<button class="secbtn" id="secBtn">付随部位を編集</button></div>'
+    + '<div class="extags pan">'+(ex.tags||[]).map(function(t){ return '<span>#'+esc(t)+'</span>'; }).join('')
+    + '<button class="secbtn" id="tagBtn">タグを編集</button></div>'
+    + '<div class="hint">'+esc(exHint(ex))+'</div>'
+    + (ex.link ? '<a class="reflink" href="'+esc(ex.link)+'" target="_blank" rel="noopener">▶ やり方を見る（参考ページ）</a>' : '');
+  var V = tagView(), pitems = V && V.setting ? V.items : [], pidx = -1;
+  pitems.forEach(function(it, i){ if (it.exId===ex.id) pidx = i; });
+  if (pidx >= 0){
+    var nxt = pitems[pidx+1];
+    h += '<div class="progstep"><b>'+esc(V.title)+'　STEP '+(pidx+1)+' / '+pitems.length+'</b>'
+      + (pitems[pidx].note ? '<div>目安：'+esc(pitems[pidx].note)+'</div>' : '')
+      + (nxt ? '<button id="nextEx" data-next="'+esc(nxt.exId)+'">次へ：'+esc(exById(nxt.exId).name)+' ›</button>' : '<div class="progend">これで最後の種目です</div>')
+      + '</div>';
+  }
+  h += '</div>';
+
+  h += '<div class="card prev"><span class="lbl">前回</span>';
+  if (prev){
+    var pd = prev.date.split('/');
+    h += '<span>'+(+pd[1])+'/'+(+pd[2])+'</span>' + prev.sets.map(function(s){ return '<span class="chip num">'+esc(setLabel(ex,s))+(s.rir?'<small>　余力'+esc(s.rir)+'</small>':'')+'</span>'; }).join('')
+      + '<span>（'+prev.sets.length+'セット）</span>';
+    prev.sets.forEach(function(s, i){ if (s.memo) h += '<div class="prevmemo">'+(i+1)+'セット目の備考：'+esc(s.memo)+'</div>'; });
+  } else h += '<span>記録なし</span>';
+  h += '</div>';
+
+  h += '<div class="card">';
+  if (isTube(ex)){
+    if (!v.intensity) v.intensity = TUBE_OPTS[0];
+    h += '<div class="tubeseg">' + TUBE_OPTS.map(function(o){ return '<button data-tube="'+esc(o)+'" class="'+(v.intensity===o?'on':'')+'"><b>'+esc(tubeShort(o))+'</b><span>'+(o.indexOf('ダブル')===0?'チューブ2本・高負荷':'チューブ1本・低負荷')+'</span></button>'; }).join('') + '</div>';
+  }
+  h += '<div class="steppers">';
+  if (hasLoad(ex)){
+    var step = ex.step || 2.5;
+    h += stepperHtml('load', ex.loadType==='加重' ? '加重（kg）' : (ex.wMult>1?'片手の重さ（kg）':'重さ（kg）'), fmtKg(v.load), 'kg', step, ex.min||0, ex.max||0, 'decimal');
+  }
+  if (ex.measure==='秒') h += stepperHtml('secs', ex.rMult>1?'片側の秒数':'秒数', v.secs, '秒', 5, 1, 0, 'numeric');
+  else h += stepperHtml('reps', ex.rMult>1?'片側の回数':'回数', v.reps, '回', 1, 1, 0, 'numeric');
+  h += '</div><input class="memoin" id="memoIn" maxlength="500" placeholder="備考（任意）例：フォームを意識／右肩に違和感" value="'+esc(APP.memo[ex.id]||'')+'">'
+    + '<div class="rirrow"><span>余力（あと何回できた？）</span>'+RIR_OPTS.map(function(o){ return '<button type="button" data-rir="'+o+'" class="'+(APP.rir[ex.id]===o?'on':'')+'">'+(o==='0'?'0（限界）':o)+'</button>'; }).join('')+'</div></div>';
+
+  h += '<button class="plus" id="plusBtn">'+plusLabel(ex)+'</button>';
+  if (ex.measure==='秒') h += '<div class="swrow"><button class="linkbtn" id="swCancel" style="display:none">計測をやめる</button><button class="linkbtn" id="manualRec">入力した秒数で記録</button></div>';
+  h += '<div class="preview num" id="preview"></div>';
+
+  var sets = APP.data.todaySets[ex.id]||[];
+  h += '<div class="card"><h3>今日のセット（'+sets.length+'）</h3><div class="sets">';
+  if (!sets.length) h += '<div class="empty">まだありません。「＋セット記録」で1セットずつ追加します</div>';
+  sets.forEach(function(s, i){
+    var extra = [];
+    if (s.vol) extra.push('負荷量 '+fmt(s.vol)+'kg');
+    if (s.rir) extra.push('余力 '+esc(s.rir));
+    if (ex.rMult>1) extra.push('集計 '+(ex.measure==='秒'? fmt(s.aSecs)+'秒' : fmt(s.aReps)+'回'));
+    h += '<div class="setrow'+(s.pending?' pend':'')+'"><span class="no">'+(i+1)+'セット目'+(s.pending?'<span class="pendtag">未送信</span>':'')+'</span><span><div class="val num">'+esc(setLabel(ex,s))+'</div>'
+      + (extra.length?'<div class="vol num">'+extra.join('・')+'</div>':'')+'</span>'
+      + '<span class="time num">'+esc(String(s.at).slice(11,16))+'</span>'
+      + '<button class="memobtn" data-memo="'+esc(s.id)+'">備考</button>'
+      + '<button class="cancel" data-id="'+esc(s.id)+'">取消</button>'
+      + (s.memo ? '<div class="memo">備考：'+esc(s.memo)+'</div>' : '') + '</div>';
+  });
+  h += '</div></div>';
+  p.innerHTML = h;
+
+  bindStepper('load', ex); bindStepper('reps', ex); bindStepper('secs', ex);
+  Array.prototype.forEach.call(p.querySelectorAll('[data-tube]'), function(b){
+    b.addEventListener('click', function(){
+      APP.vals[ex.id].intensity = b.getAttribute('data-tube');
+      Array.prototype.forEach.call(p.querySelectorAll('[data-tube]'), function(x){ x.classList.toggle('on', x===b); });
+    });
+  });
+  $('secBtn').addEventListener('click', openSec);
+  $('tagBtn').addEventListener('click', openTagEdit);
+  if ($('nextEx')) $('nextEx').addEventListener('click', function(){ select(this.getAttribute('data-next')); });
+  $('plusBtn').addEventListener('click', function(){ if (ex.measure==='秒') swToggle(ex); else plus(); });
+  if ($('manualRec')) $('manualRec').addEventListener('click', function(){ if (SW.state==='idle') plus(); });
+  if ($('swCancel')) $('swCancel').addEventListener('click', function(){ swStop(false); });
+  Array.prototype.forEach.call(p.querySelectorAll('.cancel'), function(b){
+    b.addEventListener('click', function(){ cancelSet(b); });
+  });
+  Array.prototype.forEach.call(p.querySelectorAll('.memobtn'), function(b){
+    b.addEventListener('click', function(){ editMemo(b); });
+  });
+  $('memoIn').addEventListener('input', function(){ APP.memo[ex.id] = this.value; });
+  Array.prototype.forEach.call(p.querySelectorAll('[data-rir]'), function(b){
+    b.addEventListener('click', function(){
+      var o = b.getAttribute('data-rir'); APP.rir[ex.id] = APP.rir[ex.id]===o ? '' : o; // もう一度押すと解除
+      Array.prototype.forEach.call(p.querySelectorAll('[data-rir]'), function(x){ x.classList.toggle('on', x.getAttribute('data-rir')===APP.rir[ex.id]); });
+    });
+  });
+  updatePreview();
+  if (SW.state!=='idle' && SW.exId===ex.id) renderSw();
+}
+
+function stepperHtml(key, title, val, unit, step, min, max, mode){
+  var q = '';
+  if (key==='load' && max>min){
+    q = '<div class="quick">';
+    var ex = exById(APP.sel);
+    var candidates = [];
+    for (var x=min; x<=max+1e-9 && candidates.length<12; x+= (ex.step||2.5)) candidates.push(Math.round(x*100)/100);
+    q += candidates.map(function(c){ return '<button data-q="'+c+'">'+fmtKg(c)+'</button>'; }).join('') + '</div>';
+  }
+  if (key==='secs'){ q = '<div class="quick">'+[15,30,45,60,90,120].map(function(c){return '<button data-q="'+c+'">'+c+'秒</button>';}).join('')+'</div>'; }
+  return '<div class="stepper" data-key="'+key+'" data-step="'+step+'" data-min="'+min+'" data-max="'+max+'">'
+    + '<div class="ttl"><span>'+esc(title)+'</span><span>'+(key==='load'&&max>min?fmtKg(min)+'〜'+fmtKg(max)+'kg':'')+'</span></div>'
+    + '<div class="row"><button data-d="-1">−</button><input id="in_'+key+'" type="number" inputmode="'+mode+'" step="any" value="'+esc(val)+'"><span class="unit">'+unit+'</span><button data-d="1">＋</button></div>'
+    + q + '</div>';
+}
+
+function bindStepper(key, ex){
+  var box = document.querySelector('.stepper[data-key="'+key+'"]'); if (!box) return;
+  var step = Number(box.getAttribute('data-step'))||1, min = Number(box.getAttribute('data-min'))||0, max = Number(box.getAttribute('data-max'))||0;
+  var input = $('in_'+key);
+  function setv(n){
+    n = Math.round(n*100)/100;
+    if (n < min) n = min;
+    if (max > min && n > max) n = max;
+    APP.vals[ex.id][key] = n;
+    input.value = key==='load' ? fmtKg(n) : n;
+    updatePreview();
+  }
+  Array.prototype.forEach.call(box.querySelectorAll('[data-d]'), function(b){
+    b.addEventListener('click', function(){ setv((Number(input.value)||0) + step*Number(b.getAttribute('data-d'))); });
+  });
+  Array.prototype.forEach.call(box.querySelectorAll('[data-q]'), function(b){
+    b.addEventListener('click', function(){ setv(Number(b.getAttribute('data-q'))); });
+  });
+  input.addEventListener('input', function(){ var n=Number(input.value); if (!isNaN(n) && input.value!=='') { APP.vals[ex.id][key]=n; updatePreview(); } });
+  input.addEventListener('change', function(){
+    var n = Number(input.value);
+    if (isNaN(n) || input.value==='') n = APP.vals[ex.id][key] || 0;
+    
+    if (n < 0) n = 0;
+    APP.vals[ex.id][key] = n; input.value = key==='load'? fmtKg(n) : n; updatePreview();
+  });
+  input.addEventListener('focus', function(){ input.select(); });
+}
+
+function updatePreview(){
+  var ex = exById(APP.sel); var el=$('preview'); if (!ex||!el) return;
+  var v = APP.vals[ex.id], parts=[];
+  if (ex.measure==='秒') parts.push('集計 '+fmt(v.secs*ex.rMult)+'秒');
+  else {
+    var m = ex.mult||1;
+    parts.push('集計 '+fmt(v.reps*ex.rMult*m)+'回'+(m!==1 ? '（1.5法×'+m+'）' : ''));
+    if (hasLoad(ex) && ex.inVol!==false) parts.push('総負荷量 +'+fmt(v.load*ex.wMult*v.reps*ex.rMult*m)+'kg');
+  }
+  el.textContent = 'このセット：'+parts.join('・');
+}
+
+ 
+function plus(){
+  var ex = exById(APP.sel); if (!ex || APP.busy) return;
+  var v = APP.vals[ex.id];
+  if (ex.measure==='回数' && !(Math.round(v.reps) > 0)) { toast('回数を1以上にしてください', true); return; }
+  if (ex.measure==='秒' && !(Math.round(v.secs) > 0)) { toast('秒数を1以上にしてください', true); return; }
+  Timer.unlockAudio();
+  APP.busy = true;
+  var btn = $('plusBtn'); btn.disabled = true; btn.innerHTML = '記録中…';
+  Timer.start();
+  var payload = { clientId: uuid(), exerciseId: ex.id, load: hasLoad(ex)? v.load : 0, reps: v.reps, secs: v.secs, intensity: isTube(ex) ? (v.intensity || TUBE_OPTS[0]) : '', memo: APP.memo[ex.id] || '', rir: APP.rir[ex.id] || '' };
+  var sentMemo = payload.memo;
+  call('recordSet', payload).then(function(r){
+    if ((APP.memo[ex.id]||'') === sentMemo) APP.memo[ex.id] = '';
+    if ((APP.rir[ex.id]||'') === payload.rir) APP.rir[ex.id] = '';
+    applyResult(r);
+    Timer.chime();
+    toast(ex.name+' '+(r.sets.length)+'セット目を記録');
+  }).catch(function(e){
+    toast('記録できませんでした：'+e.message, true);
+    Timer.stop();
+  }).then(function(){
+    APP.busy = false;
+    var b = $('plusBtn'); if (b){ b.disabled=false; b.innerHTML=plusLabel(ex); }
+  });
+}
+
+function applyResult(r){
+  APP.data.todaySets[r.exerciseId] = r.sets;
+  APP.data.todaySummary = r.todaySummary;
+  renderSummary();
+  var badge = document.querySelector('.exbtn[data-ex="'+r.exerciseId+'"] .badge');
+  if (badge){ badge.textContent = r.sets.length; badge.classList.toggle('on', r.sets.length>0); }
+  var V = tagView(); if (V && V.setting) renderList(); else renderTodayParts();
+  if (APP.sel === r.exerciseId) renderPanel();
+}
+
+function cancelSet(btn){
+  var id = btn.getAttribute('data-id');
+  if (APP.armed !== id){
+    APP.armed = id;
+    Array.prototype.forEach.call(document.querySelectorAll('.cancel.arm'), function(b){ b.classList.remove('arm'); b.textContent='取消'; });
+    btn.classList.add('arm'); btn.textContent = '本当に取消';
+    clearTimeout(cancelSet._t);
+    cancelSet._t = setTimeout(function(){ APP.armed=null; if (btn.isConnected){ btn.classList.remove('arm'); btn.textContent='取消'; } }, 3000);
+    return;
+  }
+  APP.armed = null;
+  btn.disabled = true; btn.textContent = '取消中…';
+  call('cancelRecord', id).then(function(r){ applyResult(r); toast('取り消しました'); })
+    .catch(function(e){ toast('取り消せませんでした：'+e.message, true); btn.disabled=false; btn.textContent='取消'; btn.classList.remove('arm'); });
+}
+
+function editMemo(btn){
+  var id = btn.getAttribute('data-memo');
+  var row = btn.closest('.setrow');
+  var ex = exById(APP.sel);
+  var s = (APP.data.todaySets[ex.id]||[]).filter(function(x){ return x.id===id; })[0];
+  var old = row.querySelector('.memo'); if (old) old.remove();
+  if (row.querySelector('.memoedit')) return;
+  var box = document.createElement('div'); box.className = 'memoedit';
+  box.innerHTML = '<input maxlength="500" placeholder="備考を入力"><button class="save">保存</button><button class="back">やめる</button>';
+  row.appendChild(box);
+  var inp = box.querySelector('input'); inp.value = s ? s.memo : ''; inp.focus();
+  box.querySelector('.back').addEventListener('click', function(){ renderPanel(); });
+  box.querySelector('.save').addEventListener('click', function(){
+    var b = this; b.disabled = true; b.textContent = '保存中…';
+    call('updateMemo', id, inp.value).then(function(r){ applyResult(r); toast('備考を保存しました'); })
+      .catch(function(e){ toast('保存できませんでした：'+e.message, true); b.disabled=false; b.textContent='保存'; });
+  });
+}
+
+ 
+function plusLabel(ex){
+  if (ex && ex.measure==='秒' && ex.rMult>1) return '<span style="font-size:30px">▶</span><span>スタート（片側ずつカウントダウン）</span>';
+  return ex && ex.measure==='秒'
+    ? '<span style="font-size:30px">▶</span><span>スタート（計測して記録）</span>'
+    : '<span style="font-size:34px">＋</span><span>セット記録</span>';
+}
+/* 秒種目のタイマー
+ *  - 左右で行う種目（集計×2）：入力した「片側の秒数」を1本目→持ち替え（既定4秒）→2本目の順にカウントダウンし、終わったら自動で記録
+ *  - 片側だけの種目：これまで通りストップウォッチ（止めた時点の秒数で記録）
+ * state: idle / prep（準備） / run（計測中） / switch（持ち替え） */
+var SW = { state:'idle', mode:'watch', exId:null, t0:0, left:0, target:0, side:1, iv:null, prepIv:null, swIv:null, wake:null };
+function swClock(s){ s = Math.max(0, Math.ceil(s)); return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2); }
+function swElapsed(){ return SW.state==='run' ? (Date.now()-SW.t0)/1000 : 0; }
+function swSwitchSecs(){ var v = Number(APP.data && APP.data.settings['秒種目_持ち替え秒']); return isNaN(v) || v < 0 ? 4 : Math.min(30, Math.round(v)); }
+function swWake(on){
+  try {
+    if (on && navigator.wakeLock) navigator.wakeLock.request('screen').then(function(l){ SW.wake = l; }).catch(function(){});
+    else if (!on && SW.wake){ SW.wake.release(); SW.wake = null; }
+  } catch(e){}
+}
+function swClear(){ clearInterval(SW.iv); clearInterval(SW.prepIv); clearInterval(SW.swIv); SW.iv = SW.prepIv = SW.swIv = null; }
+function swToggle(ex){
+  if (APP.busy) return;
+  if (SW.state==='idle') swStart(ex);
+  else if (SW.state==='run' || SW.state==='switch') swStop(true);
+  else swStop(false);
+}
+function swStart(ex){
+  Timer.unlockAudio(); Timer.stop();
+  var prep = Number(APP.data.settings['秒種目_準備秒']); if (isNaN(prep) || prep < 0) prep = 3;
+  prep = Math.min(10, Math.round(prep));
+  SW.exId = ex.id; SW.side = 1;
+  SW.mode = ex.rMult > 1 ? 'count' : 'watch';
+  if (SW.mode==='count'){
+    SW.target = Math.round(Number(APP.vals[ex.id].secs) || 0);
+    if (SW.target < 1){ toast('片側の秒数を1以上にしてください', true); return; }
+  }
+  swWake(true);
+  if (prep <= 0) { swRunSide(); return; }
+  SW.state='prep'; SW.left=prep; Timer.blip(660); renderSw();
+  SW.prepIv = setInterval(function(){
+    SW.left--;
+    if (SW.left <= 0){ clearInterval(SW.prepIv); SW.prepIv=null; swRunSide(); }
+    else { Timer.blip(660); renderSw(); }
+  }, 1000);
+}
+function swRunSide(){
+  SW.state='run'; SW.t0=Date.now(); Timer.blip(1100, 0.3);
+  clearInterval(SW.iv); SW.iv=setInterval(swTick, 200); swTick();
+}
+function swTick(){
+  if (SW.mode==='count' && SW.state==='run' && swElapsed() >= SW.target){
+    clearInterval(SW.iv); SW.iv = null;
+    Timer.beep();
+    if (SW.side === 1) { swSwitch(); return; }
+    swFinish(SW.target * 2); // 左右とも完了
+    return;
+  }
+  renderSw();
+}
+// 片側が終わったら持ち替え（アイドル）時間をはさんで反対側をスタート
+function swSwitch(){
+  var n = swSwitchSecs();
+  SW.side = 2;
+  if (n <= 0){ swRunSide(); return; }
+  SW.state='switch'; SW.left=n; renderSw();
+  SW.swIv = setInterval(function(){
+    SW.left--;
+    if (SW.left <= 0){ clearInterval(SW.swIv); SW.swIv=null; swRunSide(); }
+    else { Timer.blip(660); renderSw(); }
+  }, 1000);
+}
+// totalSecs：左右合計の実施秒数。記録は「片側の秒数」なので回数倍率で割る
+function swFinish(totalSecs){
+  var exId = SW.exId, ex = exById(exId), mode = SW.mode, target = SW.target;
+  swClear(); SW.state='idle'; swWake(false);
+  var per = mode==='count' && ex ? Math.round(totalSecs / ex.rMult) : Math.round(totalSecs);
+  if (per < 1){ toast('1秒未満のため記録しませんでした', true); if (APP.sel===exId) renderPanel(); return; }
+  APP.vals[exId].secs = per;
+  if (APP.sel===exId) renderPanel();
+  plus();
+  if (mode==='count') APP.vals[exId].secs = target; // 次のセットも同じ目標秒数で始める
+}
+function swStop(record){
+  var was = SW.state, exId = SW.exId;
+  if (!record || (was!=='run' && was!=='switch')){ swClear(); SW.state='idle'; swWake(false); if (APP.sel===exId) renderPanel(); return; }
+  var total;
+  if (SW.mode==='count') total = SW.side===1 && was==='run' ? swElapsed() : SW.target + (was==='run' ? swElapsed() : 0);
+  else total = swElapsed();
+  swFinish(total);
+}
+function renderSw(){
+  var b = $('plusBtn'), c = $('swCancel'), m = $('manualRec');
+  if (!b || APP.sel!==SW.exId) return;
+  b.classList.toggle('running', SW.state!=='idle');
+  if (c) c.style.display = SW.state==='idle' ? 'none' : '';
+  if (m) m.style.display = SW.state==='idle' ? '' : 'none';
+  var ex = exById(SW.exId), pv = $('preview'), inp = $('in_secs');
+  if (SW.state==='prep') b.innerHTML = '<span>準備 '+SW.left+'…</span><span style="font-size:16px;font-weight:600">（タップで中止）</span>';
+  else if (SW.state==='switch'){
+    b.innerHTML = '<span>持ち替え '+SW.left+'…</span><span style="font-size:16px;font-weight:600">（タップで1本目だけ記録）</span>';
+    if (pv) pv.textContent = '1本目 完了（'+SW.target+'秒）。反対側の準備をしてください';
+  }
+  else if (SW.state==='run'){
+    var s = swElapsed();
+    if (SW.mode==='count'){
+      b.innerHTML = '<span style="font-size:30px">■</span><span>'+(SW.side===1?'1本目':'2本目')+'　残り '+swClock(SW.target - s)+'</span>';
+      if (pv) pv.textContent = '片側 '+SW.target+'秒 × 左右（'+SW.side+'/2）・タップでそこまでを記録';
+    } else {
+      b.innerHTML = '<span style="font-size:30px">■</span><span>ストップして記録　'+swClock(s)+'</span>';
+      if (inp) inp.value = Math.floor(s);
+      if (ex && pv) pv.textContent = '計測中：片側 '+Math.floor(s)+'秒（集計 '+Math.floor(s)*ex.rMult+'秒）';
+    }
+  }
+}
+
+
+var Timer = {
+  base: 90, end: 0, total: 0, iv: null, ctx: null, saveT: null,
+  fmt: function(s){ s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2); },
+  unlockAudio: function(){
+    try { if (!this.ctx) this.ctx = new (window.AudioContext||window.webkitAudioContext)(); if (this.ctx.state==='suspended') this.ctx.resume(); } catch(e){}
+  },
+  blip: function(freq, len){
+    try {
+      var c=this.ctx; if (!c) return; len = len || 0.15;
+      var o=c.createOscillator(), g=c.createGain(); o.frequency.value=freq||660; o.type='sine';
+      g.gain.setValueAtTime(0.0001,c.currentTime); g.gain.exponentialRampToValueAtTime(0.35,c.currentTime+0.02); g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+len);
+      o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime+len+0.05);
+    } catch(e){}
+  },
+  // セットを記録できたときの短い2音（ピロン）。休憩終了のブザー（beep）とは別の音
+  chime: function(){
+    try {
+      var c=this.ctx; if (!c) return;
+      [[660,0],[990,0.11]].forEach(function(n){
+        var t=c.currentTime+n[1], o=c.createOscillator(), g=c.createGain(); o.frequency.value=n[0]; o.type='sine';
+        g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.3,t+0.015); g.gain.exponentialRampToValueAtTime(0.0001,t+0.16);
+        o.connect(g); g.connect(c.destination); o.start(t); o.stop(t+0.2);
+      });
+    } catch(e){}
+    if (navigator.vibrate) navigator.vibrate(40);
+  },
+  beep: function(){
+    try {
+      var c=this.ctx; if (!c) return;
+      [0,0.35,0.7].forEach(function(t){
+        var o=c.createOscillator(), g=c.createGain(); o.frequency.value=880; o.type='sine';
+        g.gain.setValueAtTime(0.0001,c.currentTime+t); g.gain.exponentialRampToValueAtTime(0.4,c.currentTime+t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+t+0.25);
+        o.connect(g); g.connect(c.destination); o.start(c.currentTime+t); o.stop(c.currentTime+t+0.3);
+      });
+    } catch(e){}
+    if (navigator.vibrate) navigator.vibrate([200,100,200]);
+  },
+  start: function(){
+    this.total = this.base; this.end = Date.now()+this.base*1000;
+    $('timer').className='timer'; $('tLbl').textContent='インターバル'; $('tSkip').textContent='停止';
+    clearInterval(this.iv); var self=this; this.iv=setInterval(function(){ self.tick(); }, 200); this.tick();
+  },
+  tick: function(){
+    var left = (this.end-Date.now())/1000;
+    $('tVal').textContent = this.fmt(left);
+    $('tBar').style.width = Math.max(0,Math.min(100,(1-left/this.total)*100))+'%';
+    if (left <= 0){ clearInterval(this.iv); this.iv=null; $('timer').className='timer done'; $('tLbl').textContent='休憩終了 — 次のセットへ'; $('tVal').textContent='0:00'; $('tSkip').textContent='閉じる'; this.beep(); }
+  },
+  stop: function(){ clearInterval(this.iv); this.iv=null; this.renderIdle(); },
+  renderIdle: function(){ $('timer').className='timer idle'; $('tLbl').textContent='インターバル（設定）'; $('tVal').textContent=this.fmt(this.base); $('tBar').style.width='0%'; $('tSkip').textContent='停止'; },
+  adjust: function(d){
+    if (this.iv){ this.end += d*1000; this.total = Math.max(1,this.total+d); this.tick(); }
+    else {
+      this.base = Math.max(5, Math.min(900, this.base+d)); this.renderIdle();
+      var self=this; clearTimeout(this.saveT); this.saveT=setTimeout(function(){ call('saveInterval', self.base).then(function(v){ toast('インターバルを'+self.fmt(v)+'に設定'); }).catch(function(){}); }, 800);
+    }
+  }
+};
+$('tMinus').addEventListener('click', function(){ Timer.adjust(-15); });
+$('tPlus').addEventListener('click', function(){ Timer.adjust(15); });
+$('tSkip').addEventListener('click', function(){ Timer.stop(); });
+
+ 
+function pickHtml(main, selected){
+  var sel = {}; (selected||[]).forEach(function(p){ sel[p]=1; });
+  var h = '', g = null;
+  APP.data.parts.forEach(function(p){
+    if (p.group !== g){ g = p.group; h += '<div class="gt">'+esc(g)+'</div>'; }
+    var dis = p.part === main, on = !dis && sel[p.part];
+    h += '<label class="'+(on?'on':'')+(dis?' dis':'')+'"><input type="checkbox" value="'+esc(p.part)+'"'+(on?' checked':'')+(dis?' disabled':'')+'>'+esc(p.part)+(dis?'（メイン）':'')+'</label>';
+  });
+  return h;
+}
+function pickBind(el){
+  Array.prototype.forEach.call(el.querySelectorAll('input'), function(i){
+    i.addEventListener('change', function(){ i.parentNode.classList.toggle('on', i.checked); });
+  });
+}
+function pickValues(el){
+  return Array.prototype.filter.call(el.querySelectorAll('input'), function(i){ return i.checked && !i.disabled; }).map(function(i){ return i.value; });
+}
+function renderAddPick(){
+  var el = $('fSec'), cur = el.children.length ? pickValues(el) : [];
+  el.innerHTML = pickHtml($('fPart').value, cur); pickBind(el);
+}
+function openSec(){
+  var ex = exById(APP.sel); if (!ex) return;
+  $('secTitle').textContent = ex.name+'（メイン：'+ex.part+'）の付随部位';
+  var el = $('secPick'); el.innerHTML = pickHtml(ex.part, ex.secondary); pickBind(el);
+  $('secModal').classList.add('open');
+}
+function saveSec(){
+  var ex = exById(APP.sel); if (!ex) return;
+  var b = $('secSave'); b.disabled = true; b.textContent = '保存中…';
+  call('updateExerciseSecondary', ex.id, pickValues($('secPick'))).then(function(r){
+    APP.data.exercises = r.exercises; APP.data.todaySummary = r.todaySummary;
+    $('secModal').classList.remove('open');
+    renderSummary(); renderList(); renderPanel();
+    toast('付随部位を保存しました');
+  }).catch(function(e){ toast('保存できませんでした：'+e.message, true); })
+  .then(function(){ b.disabled = false; b.textContent = '保存'; });
+}
+
+function splitTags(v){
+  var out = [];
+  String(v||'').split(/[,、，\s]+/).forEach(function(t){ t = t.replace(/^[#＃]+/, '').trim(); if (t && out.indexOf(t)<0) out.push(t); });
+  return out;
+}
+function tagPickHtml(list, sel){
+  return list.map(function(t){ var on = sel.indexOf(t)>=0;
+    return '<label class="'+(on?'on':'')+'"><input type="checkbox" value="'+esc(t)+'"'+(on?' checked':'')+'>#'+esc(t)+'</label>'; }).join('');
+}
+function openTagEdit(){
+  var ex = exById(APP.sel); if (!ex) return;
+  $('tagTitle').textContent = ex.name+' のタグ';
+  var el = $('tagPick'); el.innerHTML = tagPickHtml(allTags(), ex.tags||[]); pickBind(el);
+  $('tagNew').value = '';
+  $('tagModal').classList.add('open');
+}
+function addNewTag(){
+  var el = $('tagPick'), cur = pickValues(el), all = Array.prototype.map.call(el.querySelectorAll('input'), function(i){ return i.value; });
+  splitTags($('tagNew').value).forEach(function(t){ if (all.indexOf(t)<0) all.push(t); if (cur.indexOf(t)<0) cur.push(t); });
+  el.innerHTML = tagPickHtml(all, cur); pickBind(el);
+  $('tagNew').value = '';
+}
+function saveTagEdit(){
+  var ex = exById(APP.sel); if (!ex) return;
+  if ($('tagNew').value.trim()) addNewTag();
+  var b = $('tagSave'); b.disabled = true; b.textContent = '保存中…';
+  call('updateExerciseTags', ex.id, pickValues($('tagPick'))).then(function(r){
+    APP.data.exercises = r.exercises;
+    $('tagModal').classList.remove('open');
+    renderList(); renderPanel();
+    toast('タグを保存しました');
+  }).catch(function(e){ toast('保存できませんでした：'+e.message, true); })
+  .then(function(){ b.disabled = false; b.textContent = '保存'; });
+}
+/* 種目の表示オン／オフ */
+var VIS = { all: [], orig: {} };
+function visRender(){
+  var byPart = {}, eqs = {};
+  VIS.all.forEach(function(e){ (byPart[e.part] = byPart[e.part] || []).push(e); eqs[e.equipment || '（器具なし）'] = 1; });
+  var h = '';
+  Object.keys(byPart).forEach(function(pt){
+    h += '<div class="visgrp">'+esc(pt)+'</div>' + byPart[pt].map(function(e){
+      return '<label class="visrow"><input type="checkbox" data-id="'+esc(e.id)+'" data-eq="'+esc(e.equipment || '（器具なし）')+'"'+(e.on?' checked':'')+'>'+esc(e.name)+'<small>'+esc(e.equipment || '')+(e.progOnly ? '・プログラム専用' : '')+'</small></label>';
+    }).join('');
+  });
+  $('visList').innerHTML = h;
+  $('visEq').innerHTML = Object.keys(eqs).map(function(q){ return '<label data-eqbtn="'+esc(q)+'">'+esc(q)+'</label>'; }).join('');
+  Array.prototype.forEach.call($('visList').querySelectorAll('input'), function(i){ i.addEventListener('change', function(){ VIS.all.forEach(function(e){ if (e.id === i.getAttribute('data-id')) e.on = i.checked; }); }); });
+  Array.prototype.forEach.call($('visEq').querySelectorAll('[data-eqbtn]'), function(b){
+    b.addEventListener('click', function(ev){
+      ev.preventDefault();
+      var q = b.getAttribute('data-eqbtn'), list = VIS.all.filter(function(e){ return (e.equipment || '（器具なし）') === q; });
+      var turnOn = !list.every(function(e){ return e.on; });
+      list.forEach(function(e){ e.on = turnOn; });
+      visRender();
+    });
+  });
+}
+function openVis(){
+  $('visList').innerHTML = '<div class="empty">読み込み中…</div>'; $('visEq').innerHTML = '';
+  $('visModal').classList.add('open');
+  call('exerciseListAll').then(function(r){
+    VIS.all = r.all.map(function(e){ return { id: e.id, name: e.name, part: e.part, equipment: e.equipment, progOnly: e.progOnly, on: !!e.active }; });
+    VIS.orig = {}; VIS.all.forEach(function(e){ VIS.orig[e.id] = e.on; });
+    visRender();
+  }).catch(function(e){ $('visModal').classList.remove('open'); toast('読み込めません（オンラインで開いてください）：'+e.message, true); });
+}
+function visSave(){
+  var on = VIS.all.filter(function(e){ return e.on && !VIS.orig[e.id]; }).map(function(e){ return e.id; });
+  var off = VIS.all.filter(function(e){ return !e.on && VIS.orig[e.id]; }).map(function(e){ return e.id; });
+  if (!on.length && !off.length) { $('visModal').classList.remove('open'); return; }
+  if (VIS.all.every(function(e){ return !e.on; })) { toast('すべてオフにはできません（1つは表示してください）', true); return; }
+  var b = $('visSave'); b.disabled = true; b.textContent = '保存中…';
+  var p = Promise.resolve(null);
+  if (on.length) p = p.then(function(){ return call('setExercisesActive', on, true); }); // 先にオン→オフの順（途中で全部オフにならないように）
+  if (off.length) p = p.then(function(){ return call('setExercisesActive', off, false); });
+  p.then(function(r){
+    if (r && r.exercises) APP.data.exercises = r.exercises;
+    if (APP.sel && !exById(APP.sel)) APP.sel = null;
+    $('visModal').classList.remove('open');
+    renderList(); renderPanel();
+    toast('表示を更新しました（オン '+on.length+'・オフ '+off.length+'）');
+  }).catch(function(e){ toast('保存できませんでした：'+e.message, true); })
+  .then(function(){ b.disabled = false; b.textContent = '保存'; });
+}
+$('visCancel').addEventListener('click', function(){ $('visModal').classList.remove('open'); });
+$('visModal').addEventListener('click', function(e){ if (e.target===$('visModal')) $('visModal').classList.remove('open'); });
+$('visSave').addEventListener('click', visSave);
+$('visAllOn').addEventListener('click', function(){ VIS.all.forEach(function(e){ e.on = true; }); visRender(); });
+$('visAllOff').addEventListener('click', function(){ VIS.all.forEach(function(e){ e.on = false; }); visRender(); });
+/* カウンセリングシート（初回＋3か月ごとの見直し） */
+var CS = { secs: [], step: 0, ans: {}, prev: null, mode: 'first', eqAll: [], all: [], review: {}, applyGear: true };
+function counselState(){ try { return JSON.parse(localStorage.getItem('kt_counsel') || 'null'); } catch(e){ return null; } }
+function counselBannerHtml(){
+  var c = counselState(); if (!c || (c.state !== 'first' && c.state !== 'due')) return '';
+  var first = c.state === 'first';
+  return '<button class="csbanner" id="csBanner"><b>'+(first ? 'はじめに：カウンセリングシート（5分）' : '3か月ぶりの見直し（変わったところだけ）')+'</b><small>'+(first ? '目的・使える器具・痛みなどを答えると、AIと種目の表示があなたに合わせて安全になります。' : '前回から変わっていないか、はい／いいえで確認します。')+'</small></button>';
+}
+function csEquipment(){
+  var seen = {}, out = [];
+  (CS.all.length ? CS.all : (APP.data && APP.data.exercises) || []).forEach(function(e){ var q = (e.equipment||'').trim(); if (q && !seen[q]) { seen[q] = 1; out.push(q); } });
+  return out;
+}
+function openCounsel(){
+  var c = counselState() || {};
+  CS.mode = c.answers ? 'update' : 'first';
+  CS.prev = c.answers || null; CS.ans = JSON.parse(JSON.stringify(c.answers || {})); CS.step = 0; CS.review = {}; CS.applyGear = true;
+  $('csModal').classList.add('open');
+  call('exerciseListAll').then(function(r){ CS.all = r.all; }, function(){ CS.all = []; }).then(function(){
+    CS.eqAll = csEquipment(); CS.secs = CounselLib.sections(CS.eqAll); csRender();
+  });
+}
+function csQ(it){
+  var a = CS.ans, v = a[it.id], h = '<div class="csq"><label class="ql">'+esc(it.label)+'</label>';
+  if (it.type === 'single') h += '<div class="pick" data-q="'+esc(it.id)+'">'+it.options.map(function(o){ return '<label class="'+(v===o?'on':'')+'"><input type="radio" name="'+esc(it.id)+'" value="'+esc(o)+'"'+(v===o?' checked':'')+'>'+esc(o)+'</label>'; }).join('')+'</div>';
+  else if (it.type === 'multi') h += '<div class="pick" data-q="'+esc(it.id)+'">'+it.options.map(function(o){ var on = Array.isArray(v) && v.indexOf(o)>=0; return '<label class="'+(on?'on':'')+'"><input type="checkbox" value="'+esc(o)+'"'+(on?' checked':'')+'>'+esc(o)+'</label>'; }).join('')+'</div>'+(it.none ? '<div class="adv" style="margin-top:4px">何もチェックしないと '+esc(it.none)+' として扱います</div>' : '');
+  else if (it.type === 'yno') { v = v || {}; h += '<div class="pick" data-q="'+esc(it.id)+'" data-yn="1">'+[['yes','はい'],['no','いいえ'],['other','その他']].map(function(o){ return '<label class="'+(v.v===o[0]?'on':'')+'"><input type="radio" name="'+esc(it.id)+'" value="'+o[0]+'"'+(v.v===o[0]?' checked':'')+'>'+o[1]+'</label>'; }).join('')+'</div>'+(v.v==='other' ? '<input type="text" data-t="'+esc(it.id)+'" maxlength="120" placeholder="どんな状況か" value="'+esc(v.t||'')+'" style="margin-top:6px">' : ''); }
+  else h += '<input type="text" data-q="'+esc(it.id)+'" maxlength="160" value="'+esc(v||'')+'">';
+  return h + '</div>';
+}
+function csRender(){
+  var sec = CS.secs[CS.step], last = CS.step === CS.secs.length - 1, total = CS.secs.length;
+  $('csProg').textContent = (CS.mode === 'first' ? '初回の聞き取り　' : '3か月ごとの見直し　') + (CS.step + 1) + ' / ' + total;
+  $('csTitle').textContent = sec.title;
+  $('csIntro').textContent = CS.mode === 'first' ? '答えにくいものは飛ばして構いません。答えた内容だけがAIに伝わり、書かれていないことは推測しません。診断ではありません。' : '前回の回答を表示しています。変わっていなければ「変わりなし」でOKです。';
+  var h = '', prevSum = CS.prev ? CounselLib.sectionSummary(sec, CS.prev) : '';
+  var editing = CS.mode === 'first' || CS.review[sec.id] === 'change' || sec.id === 'memo';
+  if (CS.mode === 'update' && sec.id !== 'memo') {
+    h += '<div class="csprev"><b>前回：</b>'+(prevSum ? esc(prevSum) : '（回答なし）')+'</div><div class="csrow2"><div class="pick" id="csRev"><label class="'+(CS.review[sec.id]==='same'?'on':'')+'"><input type="radio" name="rev" value="same"'+(CS.review[sec.id]==='same'?' checked':'')+'>変わりなし</label><label class="'+(CS.review[sec.id]==='change'?'on':'')+'"><input type="radio" name="rev" value="change"'+(CS.review[sec.id]==='change'?' checked':'')+'>変わった・その他</label></div></div>';
+  }
+  if (editing) sec.items.forEach(function(it){ if (CounselLib.isShown(it, CS.ans)) h += csQ(it); });
+  if (last) h += '<div class="csq"><label class="ql" style="font-weight:400"><input type="checkbox" id="csGear" '+(CS.applyGear?'checked':'')+' style="width:18px;height:18px;vertical-align:middle"> 持っていない器具の種目は、表示をオフにする（あとで「種目の表示設定」から戻せます）</label></div>';
+  $('csBody').innerHTML = h;
+  $('csFlags').innerHTML = CounselLib.redFlags(CS.ans).map(function(f){ return '<div class="warn">⚠ '+esc(f)+'</div>'; }).join('');
+  $('csBack').style.display = CS.step ? '' : 'none';
+  $('csNext').textContent = last ? '保存する' : '次へ';
+  $('csSkip').style.display = CS.mode === 'first' ? '' : 'none';
+  csBind();
+}
+function csBind(){
+  var root = $('csBody');
+  Array.prototype.forEach.call(root.querySelectorAll('.pick'), function(box){
+    var id = box.getAttribute('data-q');
+    Array.prototype.forEach.call(box.querySelectorAll('input'), function(i){
+      i.addEventListener('change', function(){
+        if (box.id === 'csRev') { CS.review[CS.secs[CS.step].id] = i.value; csRender(); return; }
+        if (box.getAttribute('data-yn')) { var cur = CS.ans[id] || {}; CS.ans[id] = { v: i.value, t: i.value === 'other' ? (cur.t || '') : '' }; csRender(); return; }
+        if (i.type === 'radio') { CS.ans[id] = i.value; csRender(); return; }
+        CS.ans[id] = Array.prototype.filter.call(box.querySelectorAll('input'), function(x){ return x.checked; }).map(function(x){ return x.value; });
+        i.parentNode.classList.toggle('on', i.checked);
+      });
+    });
+  });
+  Array.prototype.forEach.call(root.querySelectorAll('input[type=text]'), function(t){
+    t.addEventListener('input', function(){
+      var yid = t.getAttribute('data-t');
+      if (yid) { CS.ans[yid] = { v: 'other', t: t.value }; } else { CS.ans[t.getAttribute('data-q')] = t.value; }
+    });
+  });
+  var g = $('csGear'); if (g) g.addEventListener('change', function(){ CS.applyGear = g.checked; });
+}
+function csGearChanges(){
+  var have = CS.ans.equipment; if (!Array.isArray(have) || !CS.all.length) return { on: [], off: [] };
+  var prevHave = CS.prev && Array.isArray(CS.prev.equipment) ? CS.prev.equipment : null;
+  var off = [], on = [];
+  CS.all.forEach(function(e){
+    var q = (e.equipment||'').trim(); if (!q) return;
+    var owned = have.indexOf(q) >= 0;
+    if (!owned && e.active && (!prevHave || prevHave.indexOf(q) >= 0)) off.push(e.id);
+    if (owned && !e.active && prevHave && prevHave.indexOf(q) < 0) on.push(e.id);
+  });
+  return { on: on, off: off };
+}
+function csNext(){
+  var sec = CS.secs[CS.step];
+  if (CS.mode === 'update' && sec.id !== 'memo' && !CS.review[sec.id]) { toast('「変わりなし」か「変わった」を選んでください', true); return; }
+  if (CS.step < CS.secs.length - 1) { CS.step++; csRender(); var b = document.querySelector('#csModal .box'); if (b) b.scrollTop = 0; return; }
+  csSave();
+}
+function csSave(){
+  var btn = $('csNext'); btn.disabled = true; btn.textContent = '保存中…';
+  var chart = CounselLib.compile(CS.ans, CS.eqAll, KT.today());
+  var ch = CS.applyGear ? csGearChanges() : { on: [], off: [] };
+  var pk = CounselLib.purposeKey(CS.ans);
+  call('counselSave', { answers: CS.ans, chart: chart, profile: CounselLib.profile(CS.ans) }).then(function(){
+    var p = Promise.resolve(null);
+    if (pk && isGeneral() && pk !== appProfile().purpose) p = p.then(function(){ return KT.appPurposeSet(pk).then(function(pf){ APP.data.profile = pf; return null; }, function(){ return null; }); });
+    if (ch.on.length) p = p.then(function(){ return call('setExercisesActive', ch.on, true); });
+    if (ch.off.length) p = p.then(function(){ return call('setExercisesActive', ch.off, false); });
+    return p;
+  }).then(function(r){
+    if (r && r.exercises) APP.data.exercises = r.exercises;
+    if (APP.sel && !exById(APP.sel)) APP.sel = null;
+    $('csModal').classList.remove('open');
+    renderList(); renderPanel();
+    var fl = CounselLib.redFlags(CS.ans);
+    toast(fl.length ? '保存しました。注意：'+fl[0] : '保存しました'+(ch.off.length ? '（使わない器具の種目 '+ch.off.length+' 件をオフにしました）' : ''), !!fl.length);
+  }).catch(function(e){ toast('保存できませんでした（オンラインで）：'+e.message, true); })
+  .then(function(){ btn.disabled = false; btn.textContent = '保存する'; });
+}
+$('csNext').addEventListener('click', csNext);
+$('csBack').addEventListener('click', function(){ if (CS.step) { CS.step--; csRender(); } });
+$('csLater').addEventListener('click', function(){ try { sessionStorage.setItem('kt_cs_later', '1'); } catch(e){} $('csModal').classList.remove('open'); });
+$('csSkip').addEventListener('click', function(){
+  call('counselSkip').then(function(){ $('csModal').classList.remove('open'); renderList(); toast('不要にしました。必要になったら一覧の下の「カウンセリングシート」から答えられます'); }).catch(function(e){ toast(e.message, true); });
+});
+function counselBoot(){
+  // 初回の使い方ガイドが開いている間は待ち、閉じてからカウンセリングシートを出す
+  if (window.KTGuide && KTGuide.isTourOpen()) { KTGuide.afterTour(function(){ setTimeout(counselBoot, 400); }); return; }
+  call('counselGet').then(function(c){
+    if (!c) return;
+    if (APP.data) renderList();
+    var later = false; try { later = sessionStorage.getItem('kt_cs_later') === '1'; } catch(e){}
+    if ((c.state === 'first' || c.state === 'due') && !later && !$('csModal').classList.contains('open')) openCounsel();
+  }, function(){});
+}
+setTimeout(counselBoot, 1500);
+
+$('tagCancel').addEventListener('click', function(){ $('tagModal').classList.remove('open'); });
+$('tagModal').addEventListener('click', function(e){ if (e.target===$('tagModal')) $('tagModal').classList.remove('open'); });
+$('tagSave').addEventListener('click', saveTagEdit);
+$('tagNewAdd').addEventListener('click', addNewTag);
+$('tagNew').addEventListener('keydown', function(e){ if (e.key==='Enter'){ e.preventDefault(); addNewTag(); } });
+
+
+function opt(list, sel){ return list.map(function(x){ var v = typeof x==='string'?x:x.v, l = typeof x==='string'?x:x.l; return '<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(l)+'</option>'; }).join(''); }
+function openAdd(){
+  var d = APP.data;
+  $('fName').value='';
+  $('fTags').value = APP.tags.join(', ');
+  $('fPart').innerHTML = '<option value="">選択してください</option>' + d.parts.map(function(p){ return '<option value="'+esc(p.part)+'">'+esc(p.group)+'｜'+esc(p.part)+'</option>'; }).join('');
+  $('fSec').innerHTML = ''; renderAddPick();
+  $('fEquip').innerHTML = opt(d.equipments, 'ダンベル');
+  $('fMeasure').innerHTML = opt(d.measures);
+  $('fLoadType').innerHTML = opt([{v:'kg',l:'kg（重さ）'},{v:'加重',l:'加重した時だけkg'},{v:'強度固定',l:'強度固定（チューブ等）'},{v:'なし',l:'なし'}]);
+  applyEquipDefaults();
+  $('addModal').classList.add('open');
+  setTimeout(function(){ $('fName').focus(); }, 50);
+}
+function applyEquipDefaults(){
+  var d = APP.data.equipDefaults[$('fEquip').value];
+  $('fMeasure').value = d.measure; $('fLoadType').value = d.loadType;
+  $('fMin').value = d.min; $('fMax').value = d.max; $('fStep').value = d.step; $('fDef').value = d.def;
+  $('fIntensity').value = d.intensity; $('fBoth').checked = d.wMult>1; $('fLR').checked = d.rMult>1; $('fInVol').checked = d.inVol!==false;
+  syncAddForm();
+}
+function syncAddForm(){
+  var lt = $('fLoadType').value, m = $('fMeasure').value;
+  $('fIntensityWrap').style.display = lt==='強度固定' ? '' : 'none';
+  $('fLoadWrap').style.display = (lt==='kg'||lt==='加重') ? '' : 'none';
+  var note = [];
+  if (m==='秒') note.push('秒で記録します。総負荷量には含めません。');
+  else if ((lt==='kg'||lt==='加重') && !$('fInVol').checked) note.push('重さは記録しますが、総負荷量には含めません（セット数・レップ数で集計）');
+  else if (lt==='kg') note.push('総負荷量 = kg'+($('fBoth').checked?' × 2（両手）':'')+' × 回数'+($('fLR').checked?' × 2（左右）':''));
+  else if (lt==='加重') note.push('加重したkgだけを総負荷量に計上します（0なら含めません）');
+  else note.push('総負荷量には含めません（セット数・レップ数で集計）');
+  $('fNote').textContent = note.join(' ');
+}
+$('fEquip').addEventListener('change', applyEquipDefaults);
+$('fPart').addEventListener('change', renderAddPick);
+$('secCancel').addEventListener('click', function(){ $('secModal').classList.remove('open'); });
+$('secModal').addEventListener('click', function(e){ if (e.target===$('secModal')) $('secModal').classList.remove('open'); });
+$('secSave').addEventListener('click', saveSec);
+$('fMeasure').addEventListener('change', syncAddForm);
+$('fLoadType').addEventListener('change', syncAddForm);
+$('fBoth').addEventListener('change', syncAddForm);
+$('fLR').addEventListener('change', syncAddForm);
+$('fInVol').addEventListener('change', syncAddForm);
+$('fCancel').addEventListener('click', function(){ $('addModal').classList.remove('open'); });
+$('addModal').addEventListener('click', function(e){ if (e.target===$('addModal')) $('addModal').classList.remove('open'); });
+$('fSave').addEventListener('click', function(){
+  var name = $('fName').value.trim();
+  if (!name){ toast('種目名を入力してください', true); return; }
+  if (!$('fPart').value){ toast('部位を選択してください', true); return; }
+  var btn=$('fSave'); btn.disabled=true; btn.textContent='追加中…';
+  call('addExercise', {
+    name: name, part: $('fPart').value, equipment: $('fEquip').value, measure: $('fMeasure').value, loadType: $('fLoadType').value,
+    wMult: $('fBoth').checked?2:1, rMult: $('fLR').checked?2:1, inVol: $('fInVol').checked, intensity: $('fIntensity').value,
+    min: $('fMin').value, max: $('fMax').value, step: $('fStep').value, def: $('fDef').value,
+    secondary: pickValues($('fSec')), tags: splitTags($('fTags').value)
+  }).then(function(r){
+    APP.data.exercises = r.exercises;
+    $('addModal').classList.remove('open');
+    renderList(); select(r.id);
+    toast('「'+name+'」を追加しました');
+  }).catch(function(e){ toast(e.message, true); })
+    .then(function(){ btn.disabled=false; btn.textContent='追加する'; });
+});
+
+init();
+
+/* ---------- 同期（アプリ版） ---------- */
+// サーバーから最新データが届いたら画面へ反映（入力中・計測中は邪魔しない）
+var pendingView = null;
+function panelBusy(){
+  var a = document.activeElement;
+  return APP.busy || SW.state!=='idle' || document.querySelector('.memoedit') || document.querySelector('.modal.open')
+    || (a && (a.tagName==='INPUT' || a.tagName==='SELECT'));
+}
+function applyView(view){
+  if (!APP.data) return;
+  if (panelBusy()) { pendingView = view; return; }
+  pendingView = null;
+  var dayChanged = view.today !== APP.data.today;
+  if (dayChanged) APP.vals = {};
+  APP.data = view;
+  ykReinject();
+  setDateLabel();
+  Timer.base = Number(view.settings['インターバル秒'])||Timer.base;
+  if (!Timer.iv) Timer.renderIdle();
+  renderSummary(); renderList();
+  if (APP.sel && !exById(APP.sel)) APP.sel = null;
+  if (!APP.sel && view.exercises[0]) select(view.exercises[0].id); else renderPanel();
+}
+KT.onUpdate(applyView);
+
+/* ===== YKトレーニング（山本KID化計画） =====
+ * 今日のメニューはルール（yk-lib.js）が端末で決める＝オフラインOK。AIは解説とフェーズ助言だけ（gas/Yk.gs） */
+var YK = { plan:null, ready:null, session:null, aiBusy:false, ai:null, msg:'' };
+function ykLS(k, d){ try { var v = localStorage.getItem(k); return v===null ? d : JSON.parse(v); } catch(e){ return d; } }
+function ykPut(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+function ykShoulder(){ var s = ykLS('kt_yk_shoulder', null); return s && APP.data && s.d===APP.data.today ? s.s : 'ok'; }
+function ykSession(){ var s = ykLS('kt_yk_session', null); return s && APP.data && s.date===APP.data.today ? s : null; }
+/* マスタープランのいまの期の胸・脚の週セット数（無い期は null）。「今週のバランス」と同じ数値 */
+function ykPlanSets(){
+  if (!window.RoadmapLib || !RoadmapLib.phaseSets) return null;
+  var r = (APP.data && APP.data.roadmap) || null;
+  if (!r){ var p = (ykLS('kt_plan', null) || {}).plan; r = p ? { decision:p.roadmapDecision, planPhase:p.phase } : null; }
+  return r ? RoadmapLib.phaseSets(r.decision, r.planPhase) : null;
+}
+function ykInput(){
+  var d = APP.data;
+  return { today:d.today, exercises:d.exercises, parts:d.parts, hist:d.ykHist||[], todaySets:d.todaySets, prev:d.prev, settings:d.settings, planSets:ykPlanSets(), shoulder:ykShoulder(), state:ykLS('kt_yk_state', {}) };
+}
+function ykCompute(){
+  if (!APP.data || !window.YkLib) return null;
+  try {
+    var inp = ykInput();
+    YK.D = YkLib.deficits(inp);
+    YK.ready = YkLib.readiness(inp);
+    var sess = ykSession();
+    YK.session = sess;
+    // セッションを始めたら、その日のメニューは固定（記録で不足度が変わっても途中で入れ替えない）
+    YK.plan = sess ? sess.plan : YkLib.build(inp);
+    return YK.plan;
+  } catch(e){ YK.plan = null; YK.err = e; return null; }
+}
+/* 今日のメニューを、既存のタグ・プログラムの仕組み（STEP表示）に渡す。端末の中だけの一時タグ */
+function ykInject(plan){
+  var d = APP.data, T = YkLib.TAG_TODAY, ids = {};
+  d.programs = (d.programs||[]).filter(function(p){ return p.name!==T; });
+  d.programs.push(YkLib.toProgram(plan));
+  plan.items.forEach(function(it){ ids[it.exId] = 1; });
+  d.exercises.forEach(function(e){
+    var t = (e.tags||[]).filter(function(x){ return x!==T; });
+    if (ids[e.id]) t.push(T);
+    e.tags = t;
+  });
+}
+function ykReinject(){ var s = ykSession(); if (s && window.YkLib) ykInject(s.plan); }
+function ykPhase(){ return Number((APP.data.settings||{})['YK_フェーズ'])===1 ? 'bulk' : 'cut'; }
+
+/* 目的（記録だけ・体作り・減量）。一般向けのときだけ表示する */
+function appProfile(){ return (APP.data && APP.data.profile) || KT.profile() || null; }
+function isGeneral(){ var p = appProfile(); return !!(p && p.preset === 'general'); }
+var PURPOSES = [['record','記録だけ','記録とグラフだけ。目標や判定は出しません'],['build','体作り','筋肉をつける。食事は消費と同じか少し多め'],['cut','減量','脂肪を落とす。食事は消費より1〜2割少なめ']];
+function purposeCardHtml(){
+  if (!isGeneral()) return '';
+  var p = appProfile(), cur = p.purpose || 'record';
+  return '<div class="card" id="purposeCard" style="margin:0 0 10px;padding:12px"><b>目的</b><small style="color:var(--ink-3);margin-left:6px">いつでも変えられます</small>'
+    + '<div style="display:flex;gap:6px;margin-top:8px">'+PURPOSES.map(function(x){ return '<button type="button" data-purpose="'+x[0]+'" class="'+(cur===x[0]?'on':'')+'" style="flex:1;padding:8px 4px;border-radius:10px;font-weight:700;'+(cur===x[0]?'background:var(--accent);color:var(--accent-ink);border-color:var(--accent)':'')+'">'+x[1]+'</button>'; }).join('')+'</div>'
+    + '<div style="font-size:13px;color:var(--ink-3);margin-top:6px">'+esc((PURPOSES.filter(function(x){ return x[0]===cur; })[0]||PURPOSES[0])[2])+'</div></div>';
+}
+function bindPurposeCard(){
+  var el = $('purposeCard'); if (!el) return;
+  Array.prototype.forEach.call(el.querySelectorAll('[data-purpose]'), function(b){
+    b.onclick = function(){
+      var v = b.getAttribute('data-purpose'); if (appProfile().purpose === v) return;
+      KT.appPurposeSet(v).then(function(p){ APP.data.profile = p; renderList(); toast('目的を「'+b.textContent+'」にしました'); }, function(e){ toast(e.message || '変更できませんでした（オンラインで試してください）', true); });
+    };
+  });
+}
+function ykCardHtml(){
+  if (!APP.data || !window.YkLib || isGeneral()) return '';
+  var plan = ykCompute();
+  if (!plan) return '';
+  var D = YK.D, sh = ykShoulder(), phase = ykPhase(), h = '';
+  h += '<details class="ykcard" id="ykCard"'+(ykLS('kt_yk_open', false)?' open':'')+'><summary class="ykhead"><b>YKトレーニング</b><small>山本KID化計画</small>'
+    + '<button class="ykphase'+(phase==='bulk'?' bulk':'')+'" data-ykphase="'+(phase==='bulk'?0:1)+'" title="タップで切り替え">'+(phase==='bulk'?'増量期':'絞り期')+'</button>'
+    + '<span class="ykchev" aria-hidden="true">▾</span></summary>';
+  var late = D.areas.filter(function(a){ return a.daysSince===null || a.daysSince>=4; });
+  if (late.length) h += '<div class="ykalert">'+late.map(function(a){ return '<span>'+esc(a.label)+'：'+(a.daysSince===null?'直近の記録なし':a.daysSince+'日ぶり')+'</span>'; }).join('')+'</div>';
+  h += '<div class="ykgauges">'+D.areas.map(function(a){
+    var pct = Math.min(100, Math.round(a.done / a.target * 100));
+    return '<div class="ykg'+(a.done>=a.target?' full':(a.ratio>0.7?' low':''))+'"><span class="lb">'+esc(a.label)+'</span>'
+      + '<span class="bar"><i style="width:'+pct+'%"></i></span><span class="nm num">'+fmt(a.done)+' / '+fmt(a.target)+'</span></div>';
+  }).join('')+'</div>';
+  var linked = D.areas.filter(function(a){ return a.fromPlan; });
+  if (linked.length) h += '<div style="font-size:11px;color:var(--ink-3);margin:0 0 6px">'+linked.map(function(a){ return esc(a.label)+' '+a.fromPlan.min+'〜'+a.fromPlan.max; }).join('・')+'セット／週（マスタープランの期の範囲。目標は中央）</div>';
+  h += '<div class="ykshoulder"><span>右肩</span>'
+    + [['ok','問題なし',''],['uneasy','違和感','warn'],['pain','痛い','bad']].map(function(x){ return '<button data-ykshoulder="'+x[0]+'" class="'+(sh===x[0]?'on '+x[2]:'')+'">'+x[1]+'</button>'; }).join('')+'</div>';
+  var started = !!YK.session, undone = plan.items.filter(function(it){ return !(APP.data.todaySets[it.exId]||[]).length; }).length;
+  h += '<button class="ykgo" id="ykGo"'+(plan.items.length?'':' disabled')+'>'
+    + (started ? '今日のYKセッションを続ける（残り '+undone+' 種目）' : '今日のYK推奨セッション'+(plan.mode==='reboot'?'（YKリブート）':''))
+    + '<small>'+plan.items.length+'種目・約'+plan.estMinutes+'分'+(started?'':'　タップで開始')+'</small></button>';
+  if (plan.items.length){
+    h += '<details class="ykplan"><summary>内容を見る</summary><ol>'+plan.items.map(function(it){
+      return '<li><b>'+esc(it.name)+'</b>　'+it.sets+'セット・'+(it.measure==='秒' ? it.secs+'秒' : (it.load?fmtKg(it.load)+'kg×':'')+it.reps+'回')+'<br><small>'+esc(it.note)+'</small></li>';
+    }).join('')+'</ol>'+(plan.reasons.length?'<div class="ykwarn" style="color:var(--ink-2)">'+plan.reasons.map(esc).join('<br>')+'</div>':'')+'</details>';
+  }
+  if (plan.warnings.length) h += '<div class="ykwarn">'+plan.warnings.map(esc).join('<br>')+'</div>';
+  if (plan.missing && plan.missing.length) h += '<div class="ykwarn">種目マスタに無いID：'+plan.missing.map(esc).join('・')+'（YKの候補から自動で除外しています）</div>';
+  if (!APP.data.ykHist) h += '<div class="ykwarn">履歴が届いていません。Apps Script を最新版にして新しいバージョンでデプロイしてください</div>';
+  h += ykAiHtml(plan);
+  return h + '</details>';
+}
+
+function ykAiKey(plan){ return plan.date+'|'+plan.mode+'|'+plan.shoulder+'|'+plan.items.map(function(i){ return i.exId+i.sets; }).join(','); }
+function ykAiHtml(plan){
+  var c = YK.ai || ykLS('kt_yk_ai', null), r = c && c.date===plan.date && c.key===ykAiKey(plan) ? c.res : null;
+  var h = '<div class="ykai">';
+  if (YK.aiBusy) return h+'AIが解説を書いています…</div>';
+  if (!r) return h+'<button id="ykAsk">AIに解説・フェーズ助言をもらう</button>'+(YK.msg?'<span class="ykwarn"> '+esc(YK.msg)+'</span>':'')+'</div>';
+  h += '<h4>'+esc(r.headline)+'</h4>';
+  if (r.why.length) h += '<ul>'+r.why.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul>';
+  if (r.coaching.length) h += '<ul>'+r.coaching.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul>';
+  if (r.shoulder) h += '<div>🛡 '+esc(r.shoulder)+'</div>';
+  var v = r.phase.verdict, lab = v==='consider_bulk' ? '増量期への移行を検討できる時期' : v==='in_bulk' ? '増量期の経過' : '絞り期を続ける';
+  h += '<div class="ph"><b>'+lab+'</b>（直近4週で胸・脚が目標の9割以上：'+YK.ready.metWeeks+' / '+YK.ready.of+'週）<br>'+esc(r.phase.reason);
+  if (v==='consider_bulk' && ykPhase()==='cut') h += '<br><button class="go" data-ykphase="1" style="margin-top:6px">増量期に切り替える</button>';
+  h += '</div><div style="margin-top:6px"><button id="ykAsk">書き直す</button></div></div>';
+  return h;
+}
+
+function ykBind(){
+  var card = $('ykCard');
+  if (card) card.addEventListener('toggle', function(){ ykPut('kt_yk_open', card.open); });
+  var go = $('ykGo'); if (go) go.addEventListener('click', ykStart);
+  var ask = $('ykAsk'); if (ask) ask.addEventListener('click', ykAdvise);
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ykshoulder]'), function(b){
+    b.addEventListener('click', function(){
+      if (YK.session){ toast('今日のセッションは開始済みです。肩が痛む時は無理せず中止してください', true); }
+      ykPut('kt_yk_shoulder', { d:APP.data.today, s:b.getAttribute('data-ykshoulder') });
+      renderList();
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ykphase]'), function(b){
+    b.addEventListener('click', function(){ ykSetPhase(Number(b.getAttribute('data-ykphase'))); });
+  });
+}
+
+function ykStart(){
+  var plan = YK.plan; if (!plan || !plan.items.length) return;
+  var first = !YK.session;
+  if (first){
+    YK.session = { date:APP.data.today, plan:plan };
+    ykPut('kt_yk_session', YK.session);
+    if (plan.mode==='reboot') ykPut('kt_yk_state', { lastReboot:APP.data.today });
+    plan.items.forEach(function(it){
+      var ex = exById(it.exId); if (!ex) return;
+      var v = initialVals(ex);
+      if (ex.measure==='秒') v.secs = it.secs; else v.reps = it.reps;
+      if (hasLoad(ex)) v.load = it.load;
+      if (isTube(ex) && TUBE_OPTS.indexOf(it.intensity)>=0) v.intensity = it.intensity;
+      APP.vals[it.exId] = v;
+    });
+  }
+  ykInject(YK.session.plan);
+  APP.grp = ''; saveGrp(); APP.tags = []; saveTags();
+  toggleTag(YkLib.TAG_TODAY);
+  var el = $('exList'); if (el) el.scrollTop = 0;
+}
+
+function ykAdvise(){
+  var plan = YK.plan; if (!plan || YK.aiBusy) return;
+  YK.aiBusy = true; YK.msg = ''; renderList();
+  var req = { key:ykAiKey(plan), plan:{ mode:plan.mode, phase:plan.phase, shoulder:plan.shoulder, estMinutes:plan.estMinutes, areas:plan.areas, items:plan.items, reasons:plan.reasons, warnings:plan.warnings }, readiness:YK.ready };
+  KT.call('ykAdvise', req).then(function(r){
+    YK.aiBusy = false; YK.ai = { date:plan.date, key:req.key, res:r }; renderList();
+  }).catch(function(e){
+    YK.aiBusy = false; YK.msg = e.message || 'AIの解説に失敗しました'; renderList();
+  });
+}
+
+function ykSetPhase(p){
+  var to = p===1 ? '増量期' : '絞り期';
+  if (!confirm(to+'に切り替えますか？（'+(p===1?'週の目標セット数が増量期倍率で増えます':'週の目標セット数が元に戻ります')+'）')) return;
+  KT.call('ykSetPhase', p).then(function(){
+    APP.data.settings['YK_フェーズ'] = p;
+    toast(to+'に切り替えました'); renderList();
+  }).catch(function(e){ toast(e.message || '切り替えに失敗しました', true); });
+}
+
+/* ===== AIトレーナー（Gemini） ===== */
+var AI = { view:'form', busy:false, res:null, mode:'review', focus:[], days:3, minutes:45, note:'' };
+try { var _ap = JSON.parse(localStorage.getItem('kt_ai_pref')||'null'); if (_ap){ AI.mode=_ap.mode||AI.mode; AI.focus=_ap.focus||[]; AI.days=_ap.days||3; AI.minutes=_ap.minutes||45; } } catch(e){}
+function aiSavePref(){ try { localStorage.setItem('kt_ai_pref', JSON.stringify({mode:AI.mode,focus:AI.focus,days:AI.days,minutes:AI.minutes})); } catch(e){} }
+var AI_MODE_UI = [
+  ['review','今月の振り返り','記録を分析して、偏りと次の一手を提案'],
+  ['focus','部位を集中強化','選んだ部位のメニューを組む'],
+  ['bulk','バルクアップ','筋肥大向けのセット・レップで組む']
+];
+function aiGroups(){
+  var out = []; ((APP.data && APP.data.parts)||[]).forEach(function(p){ if (out.indexOf(p.group)<0) out.push(p.group); });
+  return out;
+}
+function openAi(){
+  if (!APP.data) return;
+  $('aiModal').classList.add('open');
+  if (!AI.res) KT.call('aiLast').then(function(r){ if (r && !AI.res){ AI.res = r; } renderAi(); }); else renderAi();
+  renderAi();
+}
+function closeAi(){ $('aiModal').classList.remove('open'); if (pendingView) applyView(pendingView); }
+function renderAi(){
+  var b = $('aiBody'), h = '';
+  if (AI.busy){
+    b.innerHTML = '<div class="aiload"><div class="orb"></div><b>記録を読み込んで考えています…</b><div style="font-size:13px;margin-top:6px">30秒〜1分ほどかかります</div></div>';
+    return;
+  }
+  if (AI.view==='result' && AI.res){ b.innerHTML = aiResultHtml(AI.res); aiBindResult(); return; }
+  h += '<div class="aisec"><span class="lbl">相談内容</span><div class="aimodes">'
+    + AI_MODE_UI.map(function(m){ return '<button data-aimode="'+m[0]+'" class="'+(AI.mode===m[0]?'on':'')+'"><b>'+m[1]+'</b><span>'+m[2]+'</span></button>'; }).join('')
+    + '</div></div>';
+  var gs = aiGroups();
+  AI.focus = AI.focus.filter(function(g){ return gs.indexOf(g)>=0; });
+  h += '<div class="aisec"><span class="lbl">集中したい部位'+(AI.mode==='focus'?'（1つ以上選択）':'（任意・複数可）')+'</span><div class="aifocus">'
+    + gs.map(function(g){ return '<button class="bodytile'+(AI.focus.indexOf(g)>=0?' on':'')+'" data-aifocus="'+esc(g)+'">'+bodySvg(g)+'<span class="lb">'+esc(g)+'</span></button>'; }).join('')
+    + '</div></div>';
+  h += '<div class="aisec airow"><div><label for="aiDays">週の回数</label><select id="aiDays">'
+    + [1,2,3,4,5,6,7].map(function(n){ return '<option value="'+n+'"'+(AI.days==n?' selected':'')+'>週'+n+'回</option>'; }).join('')
+    + '</select></div><div><label for="aiMin">1回の時間</label><select id="aiMin">'
+    + [20,30,45,60,90].map(function(n){ return '<option value="'+n+'"'+(AI.minutes==n?' selected':'')+'>'+n+'分</option>'; }).join('')
+    + '</select></div></div>';
+  h += '<div class="aisec"><label for="aiNote">要望・体調（任意）</label><textarea id="aiNote" placeholder="例：右肩に少し違和感。腕を太くしたい。今週は疲れ気味">'+esc(AI.note)+'</textarea></div>';
+  h += '<button class="aigo" id="aiGo">✦ 相談する</button>';
+  if (AI.res) h += '<div style="text-align:center;margin-top:10px"><button class="linkbtn" id="aiShowLast">前回の提案を見る（'+esc(AI.res.createdAt||'')+'）</button></div>';
+  var mine = ((APP.data.programs)||[]).filter(function(p){ return p.name.indexOf('AI')===0; });
+  if (mine.length){
+    h += '<div class="aimine"><span class="lbl" style="font-size:12px;font-weight:700;color:var(--ink-3)">追加済みのAIプログラム</span>'
+      + mine.map(function(p){ return '<div class="it"><b>#'+esc(p.name)+'</b><span style="font-size:12px;color:var(--ink-3)">'+p.items.length+'種目</span><button data-aistart="'+esc(p.name)+'">開始</button><button data-aidel="'+esc(p.name)+'">削除</button></div>'; }).join('')
+      + '</div>';
+  }
+  b.innerHTML = h;
+  Array.prototype.forEach.call(b.querySelectorAll('[data-aimode]'), function(x){ x.addEventListener('click', function(){ aiKeep(); AI.mode = x.getAttribute('data-aimode'); aiSavePref(); renderAi(); }); });
+  Array.prototype.forEach.call(b.querySelectorAll('[data-aifocus]'), function(x){ x.addEventListener('click', function(){
+    aiKeep(); var g = x.getAttribute('data-aifocus'), i = AI.focus.indexOf(g); if (i>=0) AI.focus.splice(i,1); else AI.focus.push(g); aiSavePref(); renderAi();
+  }); });
+  Array.prototype.forEach.call(b.querySelectorAll('[data-aistart]'), function(x){ x.addEventListener('click', function(){ aiStart(x.getAttribute('data-aistart')); }); });
+  Array.prototype.forEach.call(b.querySelectorAll('[data-aidel]'), function(x){ x.addEventListener('click', function(){ aiDelete(x.getAttribute('data-aidel')); }); });
+  $('aiGo').addEventListener('click', aiConsult);
+  if ($('aiShowLast')) $('aiShowLast').addEventListener('click', function(){ aiKeep(); AI.view='result'; renderAi(); });
+}
+function aiKeep(){
+  if ($('aiDays')) AI.days = +$('aiDays').value;
+  if ($('aiMin')) AI.minutes = +$('aiMin').value;
+  if ($('aiNote')) AI.note = $('aiNote').value;
+}
+function aiConsult(){
+  aiKeep(); aiSavePref();
+  if (AI.mode==='focus' && !AI.focus.length){ toast('集中したい部位を選んでください', true); return; }
+  AI.busy = true; renderAi();
+  KT.call('aiConsult', { mode:AI.mode, focus:AI.focus, days:AI.days, minutes:AI.minutes, note:AI.note }).then(function(r){
+    AI.busy = false; AI.res = r; AI.view = 'result'; renderAi();
+    var bx = document.querySelector('#aiModal .box'); if (bx) bx.scrollTop = 0;
+  }).catch(function(e){
+    AI.busy = false; renderAi(); toast(e.message || '相談に失敗しました', true);
+  });
+}
+function aiRx(it){
+  var a = [it.sets+'セット × '+it.reps];
+  if (it.load) a.push(it.load);
+  if (it.rest) a.push('休憩'+it.rest+'秒');
+  return a.join('　／　');
+}
+function aiResultHtml(r){
+  var p = r.program || {items:[]}, h = '';
+  var modeName = (AI_MODE_UI.filter(function(m){ return m[0]===r.mode; })[0]||[])[1] || '';
+  h += '<div class="aimeta">'+esc(r.createdAt||'')+(modeName?'・'+esc(modeName):'')+((r.focus||[]).length?'・'+esc(r.focus.join('・')):'')+'</div>';
+  if (r.summary) h += '<p class="aisum">'+esc(r.summary)+'</p>';
+  if ((r.findings||[]).length) h += '<div class="aisec"><span class="lbl">気づき</span><ul class="ailist">'+r.findings.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul></div>';
+  if ((r.advice||[]).length) h += '<div class="aisec"><span class="lbl">今後の方針</span><ul class="ailist">'+r.advice.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul></div>';
+  if (p.items.length){
+    h += '<div class="aiprog"><div class="ph"><b>#'+esc(p.name)+'</b><span style="font-size:13px;color:var(--ink-3);margin-left:8px">'+p.items.length+'種目</span>'
+      + (p.note ? '<div class="pn">'+esc(p.note)+'</div>' : '') + '</div>'
+      + p.items.map(function(it, i){
+          return '<div class="aiitem"><span class="no">'+(i+1)+'</span><div><div class="nm">'+esc(it.name)+' <span class="tag">'+esc(it.part)+'</span></div>'
+            + '<div class="rx num">'+esc(aiRx(it))+'</div>' + (it.point ? '<div class="pt">'+esc(it.point)+'</div>' : '') + '</div></div>';
+        }).join('') + '</div>';
+  }
+  if (r.nextStep) h += '<div class="ainext"><b>次回以降の上げ方</b><br>'+esc(r.nextStep)+'</div>';
+  h += '<div class="aiwarn">AIの提案は記録をもとにした目安です。痛みが出たら中止し、続く場合は専門家に相談してください。</div>';
+  var added = ((APP.data.programs)||[]).some(function(x){ return x.name===p.name; });
+  h += '<div class="aiacts"><button id="aiBack">条件を変えて相談</button>'
+    + (p.items.length ? '<button class="primary" id="aiApply">'+(added?'上書きして開始':'プログラムに追加して開始')+'</button>' : '') + '</div>';
+  return h;
+}
+function aiBindResult(){
+  $('aiBack').addEventListener('click', function(){ AI.view='form'; renderAi(); });
+  if ($('aiApply')) $('aiApply').addEventListener('click', aiApply);
+}
+function aiApply(){
+  var p = AI.res && AI.res.program; if (!p) return;
+  var btn = $('aiApply'); btn.disabled = true; btn.textContent = '追加しています…';
+  KT.call('aiApplyProgram', p).then(function(r){
+    toast('#'+r.tag+' を追加しました');
+    aiStart(r.tag);
+  }).catch(function(e){ btn.disabled = false; btn.textContent = 'プログラムに追加して開始'; toast(e.message||'追加に失敗しました', true); });
+}
+function aiStart(tag){
+  closeAi();
+  KT.call('getInitData').then(function(view){
+    pendingView = null; APP.data = view;
+    APP.grp = ''; saveGrp(); APP.tags = []; saveTags();
+    renderSummary(); toggleTag(tag);
+  });
+}
+function aiDelete(tag){
+  if (!confirm('#'+tag+' を削除しますか？（記録は消えません）')) return;
+  KT.call('aiDeleteProgram', tag).then(function(){
+    return KT.call('getInitData').then(function(view){
+      APP.data = view; APP.tags = APP.tags.filter(function(t){ return t!==tag; }); saveTags();
+      renderList(); renderAi(); toast('#'+tag+' を削除しました');
+    });
+  }).catch(function(e){ toast(e.message||'削除に失敗しました', true); });
+}
+$('aiOpen').addEventListener('click', openAi);
+$('aiClose').addEventListener('click', closeAi);
+$('aiModal').addEventListener('click', function(e){ if (e.target===$('aiModal') && !AI.busy) closeAi(); });
+setInterval(function(){ if (pendingView && !panelBusy()) applyView(pendingView); }, 2000);
+document.addEventListener('focusout', function(){ setTimeout(function(){ if (pendingView && !panelBusy()) applyView(pendingView); }, 300); });
+
+KT.onStatus(function(st){
+  var c = $('syncChip'); if (!c) return;
+  var cls = 'syncchip', txt;
+  if (st.failed) { cls += ' err'; txt = '送信失敗 '+st.failed; }
+  else if (st.syncing) { cls += ' pend'; txt = '送信中…'; }
+  else if (st.pending) { cls += st.online ? ' pend' : ' off'; txt = (st.online ? '未送信 ' : 'オフライン・未送信 ')+st.pending; }
+  else if (!st.online) { cls += ' off'; txt = 'オフライン'; }
+  else if (st.error) { cls += ' err'; txt = '同期エラー'; }
+  else { var t = st.syncedAt ? new Date(st.syncedAt) : null; txt = t ? '同期済 '+t.getHours()+':'+('0'+t.getMinutes()).slice(-2) : '同期'; }
+  c.className = cls; c.querySelector('span').textContent = txt;
+  c.title = st.error ? st.error.message : '';
+});
+$('syncChip').addEventListener('click', function(){
+  if (KT.status().failed) { openFail(); return; }
+  KT.sync().then(function(){ toast('同期しました'); }).catch(function(e){
+    if (e.auth) { KT.clearConfig(); showSetup('合言葉が一致しません。設定をやり直してください。'); return; }
+    toast(e.offline ? 'オフラインです。つながったら自動で送信します' : '同期できませんでした：'+e.message, !e.offline);
+  });
+});
+function openFail(){
+  var fl = KT.failed();
+  $('failList').innerHTML = fl.map(function(op){
+    var ex = exById(op.exerciseId);
+    var what = op.type==='record' ? '記録：'+(ex?ex.name:op.exerciseId)+'（'+esc(op.date||'')+' '+esc((op.at||'').slice(11,16))+'）'
+      : op.type==='cancel' ? '取消' : op.type==='memo' ? '備考の変更' : /^cardio/.test(op.type) ? '有酸素の記録・設定の変更' : /^body/.test(op.type) ? '体組成の記録の変更' : /^meal/.test(op.type) ? '食事の記録の変更' : 'インターバル設定';
+    return '<div class="failitem">'+what+'<br><b>'+esc(op.error||'')+'</b></div>';
+  }).join('') || '<div class="empty">ありません</div>';
+  $('failModal').classList.add('open');
+}
+$('failClose').addEventListener('click', function(){ $('failModal').classList.remove('open'); });
+$('failDrop').addEventListener('click', function(){ KT.clearFailed(); $('failModal').classList.remove('open'); toast('破棄しました'); });
+$('failRetry').addEventListener('click', function(){ KT.retryFailed(); $('failModal').classList.remove('open'); });
+</script>
+</body>
+</html>

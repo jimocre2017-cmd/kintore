@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>食事記録</title>
+<meta name="theme-color" content="#121211">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-v2-192.png">
+<link rel="apple-touch-icon" href="icon-v2-192.png">
+<style>
+:root{
+  --nk:#4b5563; --np:#2a78d6; --nf:#8e5bd0; --nc:#16a3a3;
+  --zy:#f2c230; --zg:#2fa866; --zr:#e0483f;
+  --bg:#f4f4f2; --surface:#ffffff; --surface-2:#f0efec; --line:#e2e1dc;
+  --ink:#141413; --ink-2:#55544f; --ink-3:#8a8983;
+  --accent:#2a78d6; --accent-ink:#ffffff; --accent-soft:#e3eefb;
+  --good:#1a7f4b; --good-soft:#dff3e8; --danger:#c73a39; --danger-soft:#fbe7e7; --warn:#b26b00;
+  --radius:14px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --nk:#9aa3b2; --np:#5aa0f0; --nf:#b08be8; --nc:#3cc6c6; --zy:#d9ac1f; --zg:#3fb57a; --zr:#e66767;
+    --bg:#121211; --surface:#1c1c1a; --surface-2:#262624; --line:#34332f;
+    --ink:#f5f4ef; --ink-2:#c3c2b7; --ink-3:#8f8e86;
+    --accent:#3987e5; --accent-ink:#ffffff; --accent-soft:#1d2d44;
+    --good:#3fb57a; --good-soft:#1c3a2b; --danger:#e66767; --danger-soft:#3a1f1f; --warn:#e0a030;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;font-size:16px}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+input,select,textarea{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+
+header{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;white-space:nowrap}
+header .date{color:var(--ink-2);font-size:14px;white-space:nowrap}
+header .sp{margin-left:auto}
+@media (max-width:480px){ header .date{display:none} }
+.navlink{display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border-radius:10px;background:var(--accent);color:var(--accent-ink);text-decoration:none;font-weight:600;white-space:nowrap}
+.syncchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);border-radius:999px;padding:8px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.syncchip i{width:8px;height:8px;border-radius:50%;background:var(--good);display:inline-block}
+.syncchip.pend i{background:var(--warn)} .syncchip.off i{background:var(--ink-3)} .syncchip.err i{background:var(--danger)}
+.syncchip.err{color:var(--danger);border-color:var(--danger)}
+
+.wrap{max-width:760px;margin:0 auto;padding:16px;padding-bottom:80px;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.card h3{margin:0 0 10px;font-size:13px;color:var(--ink-3);font-weight:600;letter-spacing:.04em}
+.chk{border:1px solid var(--warn);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:var(--surface)}
+.chk h4{margin:0 0 6px;font-size:14px;color:var(--warn)}
+.chk .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 0;border-top:1px dashed var(--line);font-size:13px}
+.chk .row:first-of-type{border-top:0}
+.chk .row b{flex:1 1 120px}
+.chk .row button{font-size:12px;padding:6px 10px}
+.mark{font-size:12px;color:var(--ink-3);display:flex;align-items:center;gap:8px;margin-top:6px}
+.banner{border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.7;background:var(--danger-soft);color:var(--danger)}
+.banner.info{background:var(--accent-soft);color:var(--ink)}
+.loading,.empty{color:var(--ink-3);text-align:center;padding:18px 8px;font-size:14px}
+
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
+.stat b{display:block;font-size:26px;line-height:1.15}
+.stat b small{font-size:14px;font-weight:600;margin-left:2px}
+.stat span{font-size:12px;color:var(--ink-3)}
+.stat.hot b{color:var(--good)} .stat.cold b{color:var(--danger)}
+
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions .wide{grid-column:1/-1}
+.btn{min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);font-weight:700;padding:0 14px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{background:var(--danger-soft);border-color:var(--danger);color:var(--danger)}
+.btn.small{min-height:40px;font-size:14px;padding:0 12px}
+.btn:disabled{opacity:.5}
+
+.rec{border:2px solid var(--good);background:var(--good-soft)}
+.rec .big{font-size:44px;font-weight:800;line-height:1.1}
+.rec .row{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0 12px}
+.rec .row div b{font-size:22px;display:block}
+.rec .row div span{font-size:12px;color:var(--ink-2)}
+.rec .acts{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.rec .note{font-size:12px;color:var(--ink-2);margin-top:8px;line-height:1.6}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--danger);margin-right:6px;animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.2}}
+
+.calhead,.anhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.calhead b,.anhead b{flex:1;text-align:center;font-size:16px}
+.iconbtn{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font-weight:700}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .dw{font-size:11px;color:var(--ink-3);text-align:center;padding:2px 0}
+.cal .d{aspect-ratio:1;border-radius:8px;border:1px solid transparent;background:var(--surface-2);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;color:var(--ink-2);padding:0;line-height:1.1}
+.cal .d small{font-size:9px;color:inherit;opacity:.85}
+.cal .d.blank{background:none;pointer-events:none}
+.cal .d.done{background:var(--good);color:#fff;font-weight:700}
+.cal .d.miss{background:var(--danger-soft);color:var(--danger)}
+.cal .d.future{opacity:.35}
+.cal .d.today{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.legend{display:flex;gap:12px;font-size:11px;color:var(--ink-3);margin-top:8px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+
+.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.tabs button{flex:1;min-width:48px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font-weight:600;font-size:14px}
+.tabs button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.kv div{background:var(--surface-2);border-radius:10px;padding:8px 10px}
+.kv b{display:block;font-size:18px}
+.kv span{font-size:11px;color:var(--ink-3)}
+.bars{display:flex;align-items:flex-end;gap:2px;height:96px;margin-top:6px}
+.bars .bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}
+.bars .bar i{display:block;width:100%;background:var(--accent);border-radius:3px 3px 0 0;min-height:0}
+.bars .bar.zero i{background:var(--line);height:2px!important}
+.bars-l{display:flex;gap:2px;margin-top:3px}
+.bars-l span{flex:1;text-align:center;font-size:10px;color:var(--ink-3);min-width:0;overflow:hidden;white-space:nowrap}
+
+.hist .item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 4px;border:0;border-bottom:1px solid var(--line);background:none}
+.hist .item:last-child{border-bottom:0}
+.hist .ic{font-size:24px;width:32px;text-align:center}
+.hist .m{flex:1;min-width:0}
+.hist .m b{font-size:15px}
+.hist .m div{font-size:12px;color:var(--ink-3);margin-top:2px}
+.hist .r{text-align:right;font-weight:700;font-size:16px;white-space:nowrap}
+.hist .r small{display:block;font-size:11px;font-weight:500;color:var(--ink-3)}
+.tag{display:inline-block;font-size:10px;border-radius:6px;padding:1px 6px;margin-left:6px;background:var(--surface-2);color:var(--ink-2);font-weight:600;vertical-align:1px}
+.tag.pend{background:none;outline:1px dashed var(--warn);color:var(--warn)}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:30;display:none;align-items:flex-end;justify-content:center}
+.modal.open{display:flex}
+.modal .box{background:var(--surface);width:100%;max-width:560px;max-height:92dvh;overflow-y:auto;border-radius:18px 18px 0 0;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+@media (min-width:600px){ .modal{align-items:center} .modal .box{border-radius:18px} }
+.modal h2{margin:0 0 12px;font-size:17px;display:flex;align-items:center;gap:8px}
+.modal h2 .x{margin-left:auto;width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2)}
+.f{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.rgrid{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:8px;align-items:center;margin-bottom:10px}
+.rgrid input:disabled{opacity:.55}
+.autorow{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px;font-size:14px;font-weight:600;line-height:1.4}
+.autorow input{width:22px;height:22px;margin:0;flex:none}
+.rgrid .h{font-size:11px;color:var(--ink-3);text-align:center;font-weight:600}
+.rgrid label{font-size:13px;color:var(--ink-2);font-weight:600;line-height:1.3}
+.rgrid input{width:100%;min-width:0;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);padding:0 8px;text-align:right}
+.f label{font-size:12px;color:var(--ink-3);font-weight:600}
+.f input,.f select,.f textarea{height:46px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);padding:0 12px;width:100%}
+.f textarea{height:auto;padding:10px 12px;resize:vertical}
+.f .hint{font-size:12px;color:var(--ink-3);line-height:1.6}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.f3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font-weight:700}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.preview{font-size:14px;background:var(--accent-soft);border-radius:10px;padding:8px 12px;margin-bottom:12px}
+.mbtns{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:6px}
+.dgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.dgrid div{background:var(--surface-2);border-radius:10px;padding:8px 10px}
+.dgrid b{display:block;font-size:18px}
+.dgrid span{font-size:11px;color:var(--ink-3)}
+.map{width:100%;aspect-ratio:16/9;display:block;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);margin-bottom:12px}
+.mapnote{font-size:11px;color:var(--ink-3);margin:-8px 0 12px}
+.rowbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.mgr .li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.mgr .li .t{flex:1;min-width:0}
+.mgr .li .t small{display:block;color:var(--ink-3);font-size:11px}
+.mgr h4{margin:14px 0 6px;font-size:13px;color:var(--ink-3)}
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:40;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+.toast.show{opacity:1}
+.toast.err{background:var(--danger);color:#fff}
+.setup{max-width:560px;margin:40px auto;padding:0 16px;line-height:1.8}
+
+#fTabs button,#mTabs button{font-size:12px;padding:0 2px}
+.chart{width:100%;height:auto;display:block}
+.chart text{fill:var(--ink-3);font-size:10px}
+.chart .ln{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart .pt{fill:var(--accent)}
+.chart .gl{stroke:var(--line);stroke-width:1}
+.chart .goal{stroke:var(--good);stroke-width:1.5;stroke-dasharray:4 3}
+.plan{line-height:1.8;font-size:14px}
+.plan .row{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:4px 0}
+.plan .row:last-child{border-bottom:0}
+.plan .row b{white-space:nowrap}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{font-weight:600;color:var(--ink-3);font-size:11px;text-align:right;padding:4px 4px}
+.tbl td{text-align:right;padding:8px 4px;border-top:1px solid var(--line)}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl tr.row{cursor:pointer}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mini{background:var(--surface-2);border-radius:12px;padding:8px 8px 4px;min-width:0}
+.mini .mh{display:flex;justify-content:space-between;align-items:baseline;font-size:13px}
+.mini .mh b{font-size:17px}
+.mini .md{font-size:11px;margin-bottom:2px}
+.mini .chart{margin-top:2px}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+
+.gauge{position:relative;height:14px;border-radius:7px;overflow:hidden;background:var(--surface-2);margin:6px 0 4px;border:1px solid var(--line)}
+.gauge .z{position:absolute;top:0;bottom:0}
+.gauge .z.ok{background:var(--good-soft)}.gauge .z.over{background:var(--danger-soft)}.gauge .z.under{background:color-mix(in srgb,var(--warn) 22%,transparent)}
+.gauge .fl{position:absolute;left:0;top:0;bottom:0;background:var(--accent);border-radius:0 7px 7px 0}
+.gauge .fl.over{background:var(--danger)}.gauge .fl.good{background:var(--good)}.gauge .fl.warn{background:var(--warn)}
+.gauge .tg{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:var(--ink);box-shadow:0 0 0 1px var(--surface)}
+.gauge{height:22px;border-radius:8px}
+.gauge .z{opacity:1}
+.gauge .z.under{background:color-mix(in srgb,var(--zy) 45%,transparent)}
+.gauge .z.ok{background:color-mix(in srgb,var(--zg) 40%,transparent)}
+.gauge .z.over{background:color-mix(in srgb,var(--zr) 40%,transparent)}
+.gauge .fl,.gauge .fl.over{top:8px;bottom:8px;border-radius:0 3px 3px 0;background:var(--nc0,var(--ink))}
+.gauge .nd{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--ink);box-shadow:0 0 0 1px var(--surface)}
+.gauge .tg{width:0;border-left:2px dashed var(--ink-3);background:none;box-shadow:none;margin-left:0}
+.macro .nm i.dot{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--nc0);margin-right:6px;vertical-align:0}
+.zst{font-size:12px;font-weight:700;margin:2px 0}
+.zst.under{color:#9a7400}.zst.ok{color:var(--good)}.zst.over{color:var(--danger)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .zst.under{color:var(--zy)}}
+.zlegend,.splitleg{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--ink-3);margin:2px 0 10px}
+.zlegend i,.splitleg i{display:inline-block;width:12px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.splitleg{font-size:12px;color:var(--ink-2);margin:4px 0 0}
+.macro .nm,.wb .nm{font-size:14px;font-weight:600;color:var(--ink)}
+.macro .t .big{font-size:22px;color:var(--ink)}.macro .sub,.wb .sub{font-size:12px;color:var(--ink-3)}
+.macro .gl,.wb .gl{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--ink-2)}.macro .gl b{color:var(--ink);font-weight:700}
+.macro .adj{font-size:11px;color:var(--ink-3);margin-top:2px}
+.wb{margin-bottom:14px}.wb .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px}
+.wb .good{color:var(--good)}.wb .bad{color:var(--danger)}.wb .warn{color:var(--warn)}.wb b{font-weight:700}
+.wg{display:grid;grid-template-columns:44px repeat(7,minmax(0,1fr));gap:3px;font-size:11px;text-align:center;margin-top:6px}
+.wg .rl{text-align:left;color:var(--ink-3);line-height:30px;font-size:11px}
+.wg button{border:0;font:inherit;color:inherit;padding:0;cursor:pointer;border-radius:6px}
+.wg .gh{background:none;color:var(--ink-2);line-height:1.2;padding:2px 0}.wg .gh small{display:block;font-size:10px;color:var(--ink-3)}.wg .gh.sel{color:var(--accent);font-weight:700}
+.wg .gc{height:30px;background:var(--surface-2);color:var(--ink-2);font-size:12px}
+.wg .gc.ok{background:var(--good-soft);color:var(--good)}.wg .gc.over{background:var(--danger-soft);color:var(--danger)}.wg .gc.under{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
+.wg .gc.miss{color:var(--ink-3);background:none;border:1px solid var(--line)}
+.wg .gc.today{background:none;border:1.5px dashed var(--ink-3);color:var(--ink-2)}.wg .gc.today.over{color:var(--danger);border-color:var(--danger)}
+.wg .gc.sel{outline:2px solid var(--accent);outline-offset:1px}
+.lg{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--ink-3);margin-top:8px}.lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.lg .ok{background:var(--good-soft);border:1px solid var(--good)}.lg .over{background:var(--danger-soft);border:1px solid var(--danger)}.lg .under{background:color-mix(in srgb,var(--warn) 22%,transparent);border:1px solid var(--warn)}.lg .dash{border:1.5px dashed var(--ink-3)}
+.macro{margin-bottom:12px}
+.macro .t{display:flex;justify-content:space-between;font-size:13px;color:var(--ink-2)}
+.macro .t b{color:var(--ink);font-size:16px}
+.daynav{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.daynav b{flex:1;text-align:center;font-size:16px}
+.meal{display:flex;gap:10px;width:100%;text-align:left;padding:10px 4px;border:0;border-bottom:1px solid var(--line);background:none}
+.meal:last-child{border-bottom:0}
+.meal .ty{font-size:11px;font-weight:700;color:var(--accent);min-width:38px}
+.meal .m{flex:1;min-width:0;font-size:14px;line-height:1.5}
+.meal .m small{display:block;color:var(--ink-3);font-size:11px}
+.meal .r{text-align:right;font-weight:700;white-space:nowrap}
+.meal .r small{display:block;font-size:11px;font-weight:500;color:var(--ink-3)}
+.est{background:var(--accent-soft);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.7;margin-bottom:12px}
+.est .li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding:3px 0}
+.est .li:last-of-type{border-bottom:0}
+.est .conf{font-size:12px;color:var(--ink-2);margin-top:6px}
+.wk{display:flex;align-items:flex-end;gap:6px;height:118px;margin-top:6px;position:relative}
+.wk .c{border:0;background:none;padding:0;flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}
+.wk .c i{display:block;width:100%;background:var(--accent);border-radius:3px 3px 0 0}
+.wk .c.sel span{color:var(--accent);font-weight:700}
+.wk .c.zero i{background:var(--line);height:2px!important}
+.wk .c span{font-size:10px;color:var(--ink-3);margin-top:3px}
+.wk .gl2{position:absolute;left:0;right:0;border-top:1.5px dashed var(--good);pointer-events:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border:1px solid var(--line);background:var(--surface-2);border-radius:999px;padding:8px 12px;font-size:13px;font-weight:600}
+.chips button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.f input[type=text]{height:46px}
+.split{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:6px 0}
+.split i{display:block;height:100%}
+</style>
+</head>
+<body>
+<header>
+  <h1>食事記録</h1>
+  <span class="date" id="dateLbl"></span>
+  <span class="sp"></span>
+  <button class="syncchip" id="syncChip"><i></i><span>同期</span></button>
+  <a class="navlink" href="plan.html">減量計画</a>
+  <a class="navlink" href="body.html">体組成</a>
+  <a class="navlink" href="index.html">← 筋トレ</a>
+</header>
+
+<div class="wrap" id="app">
+  <div id="msg"></div>
+  <section class="card" id="morningCard" style="display:none"></section>
+  <section class="card" id="dayCard"><div class="loading">読み込み中…</div></section>
+  <section class="actions" style="display:flex;gap:8px"><button class="btn" id="camBtn" style="flex:0 0 auto" aria-label="写真ですぐ記録">📷</button><button class="btn" id="picBtn" style="flex:0 0 auto" aria-label="手持ちの写真を選んで記録">🖼</button><button class="btn primary wide" id="addBtn" style="flex:1">＋ 食事を記録（AIが栄養を見積もります）</button></section>
+  <section class="card hist" id="laterCard" style="display:none"></section>
+  <section class="card hist" id="listCard"></section>
+  <section class="card" id="weekCard"></section>
+  <section class="card"><button class="btn" style="width:100%" id="askBtn">💬 食事の相談（外食・飲み会など）</button></section>
+  <section class="card"><button class="btn" style="width:100%" id="foodsBtn">覚えた品目の管理</button></section>
+  <section class="card"><button class="btn" style="width:100%" id="goalBtn">1日の目標を設定</button></section>
+</div>
+
+<div class="modal" id="formModal"><div class="box">
+  <h2><span id="fTitle">食事を記録</span><button class="x" id="fClose" aria-label="閉じる">✕</button></h2>
+  <div class="f2">
+    <div class="f"><label>日付</label><input type="date" id="fDate"></div>
+    <div class="f"><label>時刻</label><input type="time" id="fTime"></div>
+  </div>
+  <div class="f"><label>区分</label><div class="seg" id="fType" style="flex-wrap:wrap"></div></div>
+  <div class="f" id="fFoodsBox" style="display:none"><label>覚えた品目（タップで「食べたもの」に追加。同じ品目を続けて押すと ×2、×3…）</label><div class="chips" id="fFoods"></div></div>
+  <div class="f"><label>食べたもの（ざっくりでOK）</label><textarea id="fText" rows="3" maxlength="600" placeholder="例：トースト2枚、目玉焼き（卵2個）、ブラックコーヒー／ コンビニの鮭おにぎり2個とサラダチキン／ ビール350ml×2、枝豆、唐揚げ5個"></textarea>
+    <div class="hint">量が分かれば書いてください。書かなければ標準的な1人前で見積もります。覚えた品目は【名前】×2 のように書くと、登録した数値をそのまま足します（例：野菜スープ：【野沢菜爆弾】×2、全卵1個）。</div>
+    <div class="est" id="fKnownBox" style="display:none;margin-top:6px"></div></div>
+  <details class="f" id="mrBox" style="margin:-4px 0 12px"><summary style="cursor:pointer;font-size:13px;color:var(--ink-2)">🧂 マリネ計算（肉に合わせて液の量を出す）</summary>
+    <div class="fgrid" style="margin-top:8px">
+      <div class="f"><label>肉・魚の重さ（g）</label><input type="number" id="mrMeat" inputmode="decimal" step="10" min="0" max="20000"></div>
+      <div class="f"><label>全体の塩分（%）</label><input type="number" id="mrTarget" inputmode="decimal" step="0.5" min="0.5" max="20" value="5"></div>
+      <div class="f"><label>マリネ液の塩分（%）</label><input type="number" id="mrBrine" inputmode="decimal" step="0.5" min="1" max="30" value="12"></div>
+    </div>
+    <div class="est" id="mrOut" style="margin:8px 0 6px">肉の重さを入れると、使う液の量が出ます。</div>
+    <button class="btn small" id="mrAdd" type="button" style="display:none">結果を「食べたもの」に追記</button>
+    <div class="hint">ジモカフェのマリネ液は約12%（水・ワイン各2L、塩600g）。目標は肉と液を合わせた全体の濃度で、均一になったときの値です。</div></details>
+  <div class="rowbtns" style="margin:-4px 0 8px"><button class="btn primary small" id="fPhotoBtn" type="button" style="flex:1">📷 撮影して見積もる</button><button class="btn small" id="fPickBtn" type="button" style="flex:1">🖼 写真を選ぶ</button><button class="btn small" id="fEst" style="flex:1">🤖 文章で見積もる</button></div>
+  <input type="file" id="fPhoto" accept="image/*" capture="environment" style="display:none">
+  <input type="file" id="fPhotoFile" accept="image/*" style="display:none">
+  <div class="hint" id="fPhotoHint" style="margin:0 0 10px">撮るとすぐ見積もります。写真はAIに送るだけで、保存しません。</div>
+  <div class="est" id="fEstBox" style="display:none"></div>
+  <div class="fgrid">
+    <div class="f"><label>カロリー（kcal）</label><input type="number" id="fKcal" inputmode="numeric" step="1" min="0" max="6000"></div>
+    <div class="f"><label>たんぱく質（g）</label><input type="number" id="fP" inputmode="decimal" step="0.1" min="0" max="500"></div>
+    <div class="f"><label>脂質（g）</label><input type="number" id="fF" inputmode="decimal" step="0.1" min="0" max="500"></div>
+    <div class="f"><label>炭水化物（g）</label><input type="number" id="fC" inputmode="decimal" step="0.1" min="0" max="1000"></div>
+  </div>
+  <div class="f" style="margin-bottom:8px"><label>この内容を品目として覚える（次から名前で入力できます）</label>
+    <div style="display:flex;gap:8px"><input type="text" id="fFoodName" maxlength="30" placeholder="例：オリジナルプロテインシェイク" style="flex:1"><input type="number" id="fFoodGrams" inputmode="decimal" min="0" max="5000" step="0.1" placeholder="1回分g" title="1回分の重さ（g・任意）" style="width:84px"><button class="btn small" id="fFoodSave" type="button">覚える</button></div>
+    <div class="hint">「1回分g」を入れておくと、【名前】150g のようにグラムで書いても計算できます（例：1袋65gで覚えたら、【野沢菜爆弾】100g＝100÷65倍）。空欄でも、名前に「（180g）」とあればそれを使います。</div></div>
+  <div class="hint" style="margin:-4px 0 12px" id="fHint">見積もりは概算です。分かっている数値があれば直して保存してください。圏外でも、数値を直接入れて保存できます。数値が分からない・通信できないときは「名前だけ保存」で、あとでAIが分析できます。</div>
+  <div class="hint" id="fOffHint" style="display:none;color:var(--warn);margin:0 0 8px">📴 いまはオフラインです。数値を入れずに保存すると「名前だけ保存」になり、オンラインのときにAIが分析できます（数値を入れた場合は、そのまま記録されます）。</div>
+  <div class="rowbtns" id="fLaterRow" style="margin:0 0 8px"><button class="btn" id="fLater" type="button" style="flex:1">📝 名前だけ保存（あとでAIが分析）</button></div>
+  <div class="mbtns"><button class="btn danger" id="fDel" style="display:none">削除</button><button class="btn primary" id="fSave">保存</button></div>
+</div></div>
+
+<div class="modal" id="askModal"><div class="box">
+  <h2><span>食事の相談</span><button class="x" id="aClose" aria-label="閉じる">✕</button></h2>
+  <div class="hint" style="margin:0 0 8px">今日の目標とここまでの食事、直近7日の記録をふまえてAIが答えます。</div>
+  <div class="chips" id="aChips" style="margin-bottom:8px"></div>
+  <div class="f"><textarea id="aText" rows="4" maxlength="800" placeholder="例：今日は同窓会で中華料理のお店に行きます。お酒は飲みません。たくさん食べたいのですが、どうしたらいいですか？"></textarea></div>
+  <div class="mbtns"><button class="btn primary" id="aGo" style="flex:1">🤖 相談する</button></div>
+  <div id="aOut"></div>
+</div></div>
+
+<div class="modal" id="goalModal"><div class="box">
+  <h2><span>1日の目標</span><button class="x" id="gClose" aria-label="閉じる">✕</button></h2>
+  <label class="autorow"><input type="checkbox" id="gAuto"><span>体組成とマスタープランから自動で計算する</span></label>
+  <div class="rgrid">
+    <span></span><span class="h">下限（アンダー）</span><span class="h">目安</span><span class="h">上限（トップ）</span>
+    <label>カロリー<br>kcal</label><input type="number" id="gKcalMin" inputmode="numeric" step="10" min="0" max="6000"><input type="number" id="gKcal" inputmode="numeric" step="10" min="0" max="6000"><input type="number" id="gKcalMax" inputmode="numeric" step="10" min="0" max="6000">
+    <label>たんぱく質<br>g</label><input type="number" id="gPMin" inputmode="numeric" step="1" min="0" max="500"><input type="number" id="gP" inputmode="numeric" step="1" min="0" max="500"><input type="number" id="gPMax" inputmode="numeric" step="1" min="0" max="500">
+    <label>脂質<br>g</label><input type="number" id="gFMin" inputmode="numeric" step="1" min="0" max="500"><input type="number" id="gF" inputmode="numeric" step="1" min="0" max="500"><input type="number" id="gFMax" inputmode="numeric" step="1" min="0" max="500">
+  </div>
+  <div class="hint" id="gHint" style="margin-bottom:10px"></div>
+  <div class="rowbtns" style="margin-bottom:10px"><button class="btn small" id="gFill">自動の値を入れる</button></div>
+  <div class="mbtns"><button class="btn" id="gCancel">キャンセル</button><button class="btn primary" id="gSave">保存</button></div>
+</div></div>
+
+<div class="modal" id="foodsModal"><div class="box mgr">
+  <h2><span>覚えた品目</span><button class="x" id="foClose" aria-label="閉じる">✕</button></h2>
+  <div id="foList"></div>
+  <div class="hint" style="font-size:12px;color:var(--ink-3);margin-top:8px">品目は、食事の入力画面の「この内容を品目として覚える」から追加します。同じ名前で覚え直すと上書きされます。食事の内容に品目の名前を書いてAIで見積もることもできます（例：「オリジナルプロテインシェイクを2杯」）。</div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script src="api.js"></script>
+<script src="coach.js"></script>
+<script src="roadmap-lib.js"></script>
+<script src="advice.js"></script>
+<script src="guide.js"></script>
+<script src="meal-lib.js"></script>
+<script>
+var ML = MealLib;
+var $ = function (id) { return document.getElementById(id); };
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+var tTimer = null;
+function toast(msg, err){
+  var t = $('toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(tTimer); tTimer = setTimeout(function(){ t.className = 'toast' + (err ? ' err' : ''); }, err ? 6000 : 2800); // エラーは読めるように長めに出す
+}
+function p2(n){ return ('0'+n).slice(-2); }
+function dowLbl(s){ return '日月火水木金土'.charAt((ML.toDays(s)+4)%7); }
+function mdw(s){ var p = s.split('/'); return (+p[1])+'/'+(+p[2])+'（'+dowLbl(s)+'）'; }
+function toInputDate(s){ return s.replace(/\//g,'-'); }
+function fromInputDate(s){ return s.replace(/-/g,'/'); }
+function uid(){ return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+var S = { data: null, date: null, form: null, loadErr: null, later: [], laterBusy: false };
+
+// 表示中にエラーが出ても「読み込み中…」のまま固まらないようにする。古い画面ファイルが残っている場合は、保存を消して1回だけ開き直す
+function render(){ try { renderAll(); } catch (e) { renderFail(e); } }
+function renderFail(e){
+  try { console.error(e); } catch (x) {}
+  try {
+    if (!sessionStorage.getItem('kt_heal_meal_render')) {
+      sessionStorage.setItem('kt_heal_meal_render', '1');
+      var go = function(){ location.reload(); };
+      if (window.caches && caches.keys) caches.keys().then(function(ks){ return Promise.all(ks.map(function(k){ return caches.delete(k); })); }).then(go, go); else go();
+      return;
+    }
+  } catch (x) {}
+  $('dayCard').innerHTML = '<div class="banner">表示でエラーが出ました：'+esc(e && e.message)+'<br>アプリを閉じて開き直してください。直らないときはこの文面を教えてください。</div>';
+}
+function renderAll(){
+  if (!S.data) return;
+  var d = S.data, dt = d.today.split('/');
+  $('dateLbl').textContent = (+dt[0])+'年'+(+dt[1])+'月'+(+dt[2])+'日（'+dowLbl(d.today)+'）';
+  if (!S.date) S.date = d.today;
+  renderMsg(); renderMorning(); renderDay(); renderAdd(); renderLater(); renderList(); renderWeek();
+}
+function renderMorning(){
+  var el = $('morningCard'), d = S.data, b = d.morning && d.morning.date === d.today ? d.morning : null;
+  if (!b) { try { b = ML.morningBrief({ logs: d.logs, today: d.today, goals: d.goals || {}, phaseLabel: d.autoPreview && d.autoPreview.phaseLabel || '' }); } catch (e) { b = null; } }
+  if (!b || !b.headline) { el.style.display = 'none'; return; }
+  var h = '<h3>☀️ 今朝の提案'+(b.phase ? '<small style="font-weight:500;color:var(--ink-3);margin-left:6px">'+esc(b.phase)+'</small>' : '')+'</h3><p style="margin:0 0 6px;font-weight:700;line-height:1.6">'+esc(b.headline)+'</p>';
+  if (b.lines.length) h += '<ul style="margin:0 0 6px;padding-left:18px;font-size:13px;line-height:1.7">'+b.lines.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul>';
+  if (b.yesterday && b.yesterday.head) h += '<p style="margin:6px 0 0;font-size:13px;color:var(--ink-2)"><b>昨日：</b>'+esc(b.yesterday.head)+(b.yesterday.lines[0] ? '。'+esc(b.yesterday.lines[0]) : '')+'</p>';
+  h += '<small style="display:block;font-size:11px;color:var(--ink-3);margin-top:8px">記録と目標から式で出しています（AIは使いません）。今日の目安は、週の合計が目安に着くよう割り戻した値です。</small>';
+  el.innerHTML = h; el.style.display = '';
+}
+function renderMsg(){
+  var h = '';
+  if (S.loadErr) h += '<div class="banner">'+esc(S.loadErr)+'</div>';
+  var fl = KT.failed().filter(function(o){ return /^meal/.test(o.type); });
+  if (fl.length) h += '<div class="banner">送信できなかった記録があります（'+fl.length+'件）。右上の同期ボタンから確認できます。</div>';
+  h += checkHtml();
+  $('msg').innerHTML = h;
+  $('msg').onclick = function(e){
+    var b = e.target.closest('[data-chk]'); if (!b) return;
+    var ds = b.getAttribute('data-d');
+    if (b.getAttribute('data-chk') === 'add') { S.date = ds; render(); openForm(null); }
+    else confirmDay(ds);
+  };
+}
+/* 記録忘れの可能性がある日（今日より前の7日）。食べていたら追加、食べていなければ「これで全部」で確定する */
+function checkHtml(){
+  var d = S.data, g = d.goals || {}, wait = {};
+  (S.later || []).forEach(function(x){ wait[x.date] = 1; }); // AI分析待ち（名前だけ記録）がある日は、記録忘れではないので出さない
+  var list = ML.suspects(d.logs, d.today, g.kcalMin || 0, 7).filter(function(x){ return !wait[x.date]; }).slice(0, 3);
+  if (!list.length) return '';
+  return '<div class="chk"><h4>⚠ 記録忘れはありませんか？</h4>'
+    + list.map(function(x){
+      var why = x.reason === 'none' ? '記録がありません' : x.meals+'食・'+x.kcal+'kcal（いつもより少なめ）';
+      return '<div class="row"><b>'+mdw(x.date)+'　<small style="font-weight:400;color:var(--ink-2)">'+why+'</small></b>'
+        + '<button class="btn small primary" data-chk="add" data-d="'+x.date+'">＋ 食べた物を追加</button>'
+        + '<button class="btn small" data-chk="ok" data-d="'+x.date+'">'+(x.reason === 'none' ? '食べていない' : 'これで全部')+'</button></div>';
+    }).join('')
+    + '<div class="hint" style="font-size:12px;color:var(--ink-3);margin-top:4px">確定した日は、週の平均や実測の消費カロリーにそのまま入ります（食べていない日は0kcal）。</div></div>';
+}
+function confirmDay(ds){
+  var d = S.data, t = ML.dayTotal(d.logs, ds);
+  if (!t.meals && !confirm(mdw(ds)+' は「食べていない日（0kcal）」として記録します。よろしいですか？')) return;
+  KT.call('mealSave', ML.markEntry(uid(), ds)).then(function(r){ S.data = r; render(); toast(mdw(ds)+' を「これで全部」にしました'); }, function(er){ if (healStaleCache(er)) return; toast(er.message, true); });
+}
+var MACRO = [['kcal','カロリー','kcal',10,'limit'],['protein','たんぱく質','g',1,'reach'],['fat','脂質','g',1,'limit'],['carbs','炭水化物','g',1,'range']];
+function riceTxt(c){ var r = ML.riceG(c), p = ML.pastaG(c), f = ML.focacciaPieces(c); return r ? '白ご飯 約'+r+'g（茶碗'+(Math.round(r / ML.RICE_BOWL_G * 10) / 10)+'杯）／パスタ 乾麺で約'+p+'g'+(RoadmapLib.ROADMAP.general ? '' : '／ジモカフェのフォカッチャ 約'+f+'個') : ''; }
+var NCOL = { kcal: 'var(--nk)', protein: 'var(--np)', fat: 'var(--nf)', carbs: 'var(--nc)' };
+function fmtN(x, unit){ return unit === 'kcal' ? Math.round(x).toLocaleString('ja-JP') : ML.r1(x); }
+function macroRow(label, v, goal, unit, lo, hi, plan, kind, key){
+  var tgt = plan ? plan.target : (goal || 0), ref = tgt || goal || 0;
+  var loE = lo > 0 ? lo : (ref ? ref * 0.9 : 0), hiE = hi > 0 ? hi : (ref ? ref * 1.1 : 0);
+  var st = ML.judge(v, lo, hi, ref);
+  var max = Math.max(hiE * 1.2, v * 1.05, tgt * 1.1, 1);
+  function pc(x){ return Math.min(100, Math.max(0, x / max * 100)).toFixed(1); }
+  var zones = '';
+  if (ref || lo || hi) {
+    zones = '<i class="z under" style="left:0;width:'+pc(loE)+'%"></i><i class="z ok" style="left:'+pc(loE)+'%;width:'+(pc(hiE) - pc(loE)).toFixed(1)+'%"></i><i class="z over" style="left:'+pc(hiE)+'%;right:0"></i>';
+  }
+  var fill = '<i class="fl" style="width:'+pc(v)+'%"></i><i class="nd" style="left:'+pc(v)+'%"></i>';
+  var mk = tgt ? '<i class="tg" style="left:'+pc(tgt)+'%"></i>' : '';
+  var msg = '', eq = '';
+  if (tgt && kind === 'range') {
+    var rc = function(x){ var t = riceTxt(x); return t ? '＝'+t : ''; };
+    msg = v > hiE ? '上限を <b>'+fmtN(v - hiE, unit)+unit+'</b> 超えています' : v < loE ? 'あと <b>'+fmtN(loE - v, unit)+unit+'</b>'+rc(loE - v)+' で範囲内'
+      : v < tgt ? 'あと <b>'+fmtN(tgt - v, unit)+unit+'</b>'+rc(tgt - v)+' で目標（上限まであと '+fmtN(hiE - v, unit)+unit+rc(hiE - v)+'）'
+      : '目標を '+fmtN(v - tgt, unit)+unit+' 超過（上限まであと <b>'+fmtN(hiE - v, unit)+unit+'</b>'+rc(hiE - v)+'）';
+  } else if (tgt) {
+    if (kind === 'reach') msg = st === 'over' ? '上限を超えています' : v >= tgt ? '目標に届きました' : 'あと <b>'+fmtN(tgt - v, unit)+unit+'</b> 摂ると目標';
+    else msg = v > hiE ? '上限を <b>'+fmtN(v - hiE, unit)+unit+'</b> 超えています' : v > tgt ? '目標を <b>'+fmtN(v - tgt, unit)+unit+'</b> 超過（上限まであと '+fmtN(hiE - v, unit)+unit+'）' : 'あと <b>'+fmtN(tgt - v, unit)+unit+'</b> 食べられます';
+    // たんぱく質・脂質は「あと◯g」を食材のグラム数でも見せる
+    var eqG = (key === 'protein' && v < tgt) ? tgt - v : (key === 'fat' && v <= tgt) ? tgt - v : (key === 'fat' && v < hiE) ? hiE - v : 0;
+    if ((key === 'protein' || key === 'fat') && eqG > 0) eq = '<div class="sub" style="font-size:12px;margin-top:2px">'+(key === 'protein' ? 'あと'+fmtN(eqG, unit)+'g' : (v <= tgt ? 'あと' : '上限まであと')+fmtN(eqG, unit)+'g')+' ＝ '+ML.foodEq(key, eqG).join('／')+'</div>';
+  }
+  var zm = '';
+  if (st) zm = st === 'under' ? '黄：まだ足りない（範囲内まであと '+fmtN(loE - v, unit)+unit+'）' : st === 'over' ? '赤：多すぎ（範囲の上限を '+fmtN(v - hiE, unit)+unit+' 超過）' : '緑：範囲内（上限まであと '+fmtN(hiE - v, unit)+unit+'）';
+  var adj = plan && plan.diff ? '<div class="adj">目安 '+goal+unit+' から '+(plan.diff > 0 ? '+' : '')+plan.diff+unit+' 調整（今週の収支から）'+(plan.clamp ? '・'+(plan.clamp === 'hi' ? '上限' : '下限')+'で止めています' : '')+'</div>' : '';
+  return '<div class="macro" style="--nc0:'+(NCOL[key]||'var(--ink)')+'"><div class="t"><span class="nm"><i class="dot"></i>'+label+'</span><span><b class="num big">'+fmtN(v, unit)+'</b> '+unit+(tgt ? '　<span class="sub">今日の目標 '+fmtN(tgt, unit)+unit+'</span>' : '')+'</span></div>'
+    + '<div class="gauge">'+zones+fill+mk+'</div>'
+    + (zm ? '<div class="zst '+st+'">'+zm+'</div>' : '') + '<div class="gl"><span>'+msg+'</span>'+(ref ? '<span class="sub">目標内 '+fmtN(loE, unit)+'〜'+fmtN(hiE, unit)+unit+'</span>' : '')+'</div>'+eq+adj+'</div>';
+}
+function macroRows(d, g, t, date){
+  return MACRO.filter(function(c){ return c[0] !== 'carbs' || g.carbs || t.meals; }).map(function(c){ var k = c[0]; return macroRow(c[1], t[k], g[k], c[2], g[k+'Min'], g[k+'Max'], ML.weekPlan(d.logs, date, g[k], g[k+'Min'], g[k+'Max'], k, c[3]), c[4], k); }).join('');
+}
+function renderDay(){
+  var d = S.data, t = ML.dayTotal(d.logs, S.date), g = ML.withCarbs(d.goals || {});
+  var h = '<div class="daynav"><button class="iconbtn" id="dPrev" aria-label="前の日">‹</button><b>'+(S.date === d.today ? '今日 ' : '')+mdw(S.date)+'</b><button class="iconbtn" id="dNext" aria-label="次の日"'+(S.date >= d.today ? ' disabled style="opacity:.3"' : '')+'>›</button></div>';
+  if (!t.meals) {
+    h += '<div class="empty">'+(t.confirmed ? 'この日は食べていない日として確定しています（0kcal）。' : 'この日の記録はまだありません。')+'</div>';
+    if (g.kcal || g.protein || g.fat) {
+      h += macroRows(d, g, t, S.date);
+    }
+  } else {
+    h += macroRows(d, g, t, S.date);
+    h += '<div class="zlegend"><span><i style="background:var(--zy);opacity:.7"></i>足りない</span><span><i style="background:var(--zg);opacity:.7"></i>範囲内</span><span><i style="background:var(--zr);opacity:.7"></i>多すぎ</span><span>黒い線＝いまの値／点線＝今日の目標</span></div>';
+    h += adviceHtml(d, g, t);
+    var sp = ML.energySplit(t);
+    if (sp) h += '<div class="t" style="font-size:12px;color:var(--ink-3)">エネルギー比（たんぱく質・脂質・炭水化物）</div><div class="split"><i style="width:'+sp.protein+'%;background:var(--np)"></i><i style="width:'+sp.fat+'%;background:var(--nf)"></i><i style="width:'+sp.carbs+'%;background:var(--nc)"></i></div><div class="splitleg"><span><i style="background:var(--np)"></i>たんぱく質 '+sp.protein+'%</span><span><i style="background:var(--nf)"></i>脂質 '+sp.fat+'%</span><span><i style="background:var(--nc)"></i>炭水化物 '+sp.carbs+'%</span></div>';
+  }
+  if (!g.kcal && !g.protein && !g.kcalMin && !g.kcalMax && !g.proteinMin && !g.proteinMax) h += '<div class="hint" style="font-size:12px;color:var(--ink-3)">下の「1日の目標を設定」で目標を入れると、達成率と、下限・上限の範囲が表示されます。</div>';
+  $('dayCard').innerHTML = h;
+  $('dPrev').onclick = function(){ S.date = ML.fromDays(ML.toDays(S.date)-1); renderDay(); renderAdd(); renderList(); };
+  $('dNext').onclick = function(){ if (S.date < d.today) { S.date = ML.fromDays(ML.toDays(S.date)+1); renderDay(); renderAdd(); renderList(); } };
+}
+function renderAdd(){
+  var past = S.date !== S.data.today;
+  $('addBtn').textContent = past ? '＋ '+mdw(S.date)+' の食事を後から追加' : (isOffline() ? '＋ 食事を記録（オフライン：名前だけ保存できます）' : '＋ 食事を記録（AIが栄養を見積もります）');
+}
+function isOffline(){ return navigator.onLine === false; }
+// 本当に通信できないときだけ true（サーバーの一時エラー・時間切れは「オフライン」扱いにしない）
+function netDown(e){ return !!(e && e.offline && !e.server && !e.timeout); }
+function photoOffline(){
+  if (!isOffline()) return false;
+  toast('オフラインのため写真は見積もれません。食べたものを文字で入れて保存すると、あとでAIが分析します', true);
+  var t = $('fText'); if (t && S.form) t.focus();
+  return true;
+}
+// オフラインかどうかで、記録ボタンとフォームの案内を切り替える
+function syncOffline(){
+  var off = isOffline();
+  $('fOffHint').style.display = (off && S.form && !S.form.edit) ? '' : 'none';
+  if (S.data) { renderAdd(); renderLater(); }
+}
+window.addEventListener('online', syncOffline); window.addEventListener('offline', syncOffline);
+function laterSorted(){ return (S.later || []).slice().sort(function(a,b){ return a.date === b.date ? ((a.time||'99') < (b.time||'99') ? -1 : 1) : (a.date < b.date ? -1 : 1); }); }
+function renderLater(){
+  var el = $('laterCard');
+  // 同じIDの食事がもう保存済みなら、待ちから外す
+  var keep = ML.dropSaved(S.later, S.data.logs);
+  if (keep.length !== (S.later || []).length) { (S.later || []).forEach(function(x){ if (keep.indexOf(x) < 0) KT.call('mealLaterDel', x.id); }); S.later = keep; }
+  var L = laterSorted();
+  if (!L.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = '';
+  var online = navigator.onLine !== false;
+  var h = '<h3>📝 AI分析待ち（名前だけ記録）　'+L.length+'件</h3>'
+    + '<div class="hint" style="font-size:12px;color:var(--ink-3);margin:-4px 0 8px">栄養はまだ入っていないので、上の合計・目標にはまだ入っていません。タップで内容を直せます。</div>';
+  L.forEach(function(l){
+    h += '<button class="meal" data-later="'+esc(l.id)+'"><span class="ty">'+esc(l.type)+'</span><span class="m">'+esc(l.text)+'<small>'+mdw(l.date)+(l.time?'　'+esc(l.time):'')+'<span class="tag pend">分析待ち</span></small></span><span class="r num">—</span></button>';
+  });
+  h += '<button class="btn primary" id="laterGo" style="width:100%;margin-top:8px"'+(S.laterBusy ? ' disabled' : '')+'>'+(S.laterBusy ? '分析中…' : '🤖 まとめてAI分析して記録（'+L.length+'件）')+'</button>'
+    + (online ? '<div class="hint" style="font-size:12px;color:var(--ink-3);margin-top:6px">1件ずつAIが見積もって通常の食事として記録します。数値は概算なので、あとから直せます。</div>'
+              : '<div class="hint" style="font-size:12px;color:var(--warn);margin-top:6px">いまはオフラインです。オンラインになったら押してください。</div>');
+  el.innerHTML = h;
+  el.onclick = function(e){
+    var b = e.target.closest('.meal'); if (b) { openLater(b.getAttribute('data-later')); return; }
+    if (e.target.closest('#laterGo')) laterAnalyzeAll();
+  };
+}
+function openLater(id){ var it = (S.later || []).filter(function(x){ return x.id === id; })[0]; if (it) openForm(null, it); }
+function laterAnalyzeAll(){
+  if (S.laterBusy) return;
+  var L = laterSorted(); if (!L.length) return;
+  if (navigator.onLine === false) { toast('いまはオフラインです。オンラインになってから押してください', true); return; }
+  S.laterBusy = true; renderLater();
+  var done = 0, skipped = [];
+  function step(i){
+    if (i >= L.length) return Promise.resolve();
+    var b = $('laterGo'); if (b) b.textContent = '分析中 '+(i+1)+' / '+L.length+'…（1件ずつ数秒かかります）';
+    var it = L[i];
+    return KT.call('mealEstimate', { text: it.text, type: it.type }).then(function(r){
+      return KT.call('mealSave', ML.fromEstimate(it, r)).then(function(r2){
+        S.data = r2; done++;
+        return KT.call('mealLaterDel', it.id).then(function(a){ S.later = a; render(); S.laterBusy = true; renderLater(); });
+      });
+    }, function(e){
+      // つながらない・上限のときは止める。この1件だけ見積もれないときは飛ばして続ける
+      if (e.offline || e.auth || /上限|429|quota/i.test(e.message || '') || healStaleCache(e)) throw e;
+      skipped.push(it.text.slice(0, 12));
+    }).then(function(){ return step(i+1); });
+  }
+  step(0).then(function(){
+    toast(done+'件を分析して記録しました。数値は概算です。食事の一覧から直せます'+(skipped.length ? '（見積もれず残した：'+skipped.join('、')+'）' : ''), !!skipped.length && !done);
+  }, function(e){
+    toast((done ? done+'件は記録しました。' : '')+(netDown(e) ? 'オフラインになりました。つながったら続きを分析できます' : (e.message || 'AI分析に失敗しました')), true);
+  }).then(function(){ S.laterBusy = false; render(); });
+}
+function renderList(){
+  var all = S.data.logs.filter(function(l){ return l.date === S.date; }), mk = all.filter(ML.isMark)[0];
+  var L = all.filter(function(l){ return !ML.isMark(l); }).sort(function(a,b){ return (a.time||'99') < (b.time||'99') ? -1 : 1; });
+  if (!L.length && !mk) { $('listCard').innerHTML = ''; return; }
+  var h = '<h3>この日の食事（タップで編集）</h3>';
+  if (!L.length) h += '<div class="empty">食べていない日として確定しています（0kcal）。</div>';
+  L.forEach(function(l){
+    h += '<button class="meal" data-id="'+esc(l.id)+'"><span class="ty">'+esc(l.type)+'</span><span class="m">'+esc(l.text || '（内容なし）')+'<small>'+(l.time?esc(l.time)+'　':'')+'P '+l.protein+'g・F '+l.fat+'g・C '+l.carbs+'g'+(l.pending?'<span class="tag pend">未送信</span>':'')+'</small></span><span class="r num">'+l.kcal+'<small>kcal</small></span></button>';
+  });
+  if (mk) h += '<div class="mark">✓ この日は「これで全部」と確認済み'+(mk.pending?'<span class="tag pend">未送信</span>':'')+'<button class="btn small" id="unmark" type="button">取り消す</button></div>';
+  $('listCard').innerHTML = h;
+  $('listCard').onclick = function(e){
+    if (e.target.closest('#unmark')) { KT.call('mealDelete', mk.id).then(function(r){ S.data = r; render(); toast('確認を取り消しました'); }, function(er){ toast(er.message, true); }); return; }
+    var b = e.target.closest('.meal'); if (b) openForm(b.getAttribute('data-id'));
+  };
+}
+function dayTargets(d, g, date){
+  var K = [['kcal',10],['protein',1],['fat',1],['carbs',1]], tg = {}, any = false;
+  K.forEach(function(c){
+    var k = c[0], p = ML.weekPlan(d.logs, date, g[k], g[k+'Min'], g[k+'Max'], k, c[1]);
+    tg[k] = { ref: p ? p.target : (g[k] || 0), lo: g[k+'Min'] || 0, hi: g[k+'Max'] || 0 };
+    if (tg[k].ref || tg[k].lo || tg[k].hi) any = true;
+  });
+  return any ? tg : null;
+}
+function adviceHtml(d, g, t){
+  var tg = dayTargets(d, g, S.date);
+  if (!tg) return '';
+  var partial = S.date === d.today && new Date().getHours() < 20;
+  var a = ML.advise(t, tg, partial);
+  if (!a.lines.length) return '';
+  var bad = Object.keys(a.state).some(function(k){ return a.state[k] === 'over' || a.state[k] === 'under'; });
+  return '<div class="adv'+(bad?' bad':'')+'"><b>'+esc(a.head)+'</b>'+a.lines.map(function(x){ return '<p>'+esc(x)+'</p>'; }).join('')+'<small>目標との比較によるルール判定です（1日の途中は「少ない」とは言わず、残りを案内します）。</small>'
+    +'<button class="btn small" id="revBtn" style="margin-top:8px;width:100%">🤖 食べた物からAIに具体策を出してもらう</button><div id="revOut">'+(S.rev && S.rev.key === revKey(t) ? S.rev.html : '')+'</div></div>';
+}
+function revKey(t){ return S.date+':'+t.kcal+':'+t.protein+':'+t.fat; }
+function reviewHtml(r){
+  return '<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><b style="display:block">🤖 '+esc(r.summary)+'</b>'
+    +(r.causes.length ? '<p style="margin:8px 0 2px"><b style="display:inline">原因になっていそうな物</b></p><ul style="margin:0;padding-left:18px">'+r.causes.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul>' : '')
+    +(r.actions.length ? '<p style="margin:8px 0 2px"><b style="display:inline">減らす・増やす方法</b></p><ul style="margin:0;padding-left:18px">'+r.actions.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul>' : '')
+    +(r.nextMeal ? '<p style="margin:8px 0 0"><b style="display:inline">次の食事</b>　'+esc(r.nextMeal)+'</p>' : '')
+    +'<small style="display:block;font-size:11px;color:var(--ink-3);margin-top:4px">AIの回答です。数値は概算なので傾向の目安にしてください。</small></div>';
+}
+var revBusy = false;
+$('dayCard').addEventListener('click', function(e){
+  var b = e.target.closest('#revBtn'); if (!b || revBusy) return;
+  var d = S.data, g = ML.withCarbs(d.goals || {}), tg = dayTargets(d, g, S.date), t = ML.dayTotal(d.logs, S.date), key = revKey(t);
+  revBusy = true; b.disabled = true; b.textContent = '分析中…（数秒かかります）';
+  KT.call('mealReview', { date: S.date, force: !!S.rev && S.rev.key === key, ctx: { targets: tg || {}, partial: S.date === d.today && new Date().getHours() < 20 } }).then(function(r){
+    S.rev = { key: key, html: reviewHtml(r) };
+    if (revKey(ML.dayTotal(S.data.logs, S.date)) === key && $('revOut')) $('revOut').innerHTML = S.rev.html;
+  }, function(er){
+    if (healStaleCache(er)) { toast('画面を更新します…'); return; }
+    toast(netDown(er) ? 'オフラインのため分析できません' : (/^不明な操作/.test(er.message) ? er.message+'（アプリ側の更新が必要です。Apps Scriptの再デプロイ後に開き直してください）' : er.message), true);
+  }).then(function(){ revBusy = false; var bb = $('revBtn'); if (bb) { bb.disabled = false; bb.textContent = '🤖 もう一度分析する'; } });
+});
+function weekBalanceHtml(d, g){
+  var rows = '', miss = 0, el = ML.toDays(d.today) - ML.weekStart(d.today);
+  MACRO.forEach(function(c){
+    if (c[4] === 'range') return; // 炭水化物は範囲目標なので週の貸し借りは出さない
+    var k = c[0], u = c[2], wb = ML.weekBalance(d.logs, d.today, g[k], k);
+    if (!wb) return;
+    miss = Math.max(miss, wb.miss);
+    var tol = wb.week * 0.02, df = wb.diff, good = c[4] === 'reach' ? df > tol : df < -tol, bad = c[4] === 'reach' ? df < -tol : df > tol;
+    var txt = !good && !bad ? 'ほぼ予定どおり'
+      : c[4] === 'reach' ? '目標より <b>'+fmtN(Math.abs(df), u)+u+'</b> '+(good ? '多く摂れている' : '足りない')
+      : '目標より <b>'+fmtN(Math.abs(df), u)+u+'</b> '+(good ? '少なく済んでいる' : '多い（使いすぎ）');
+    var p = ML.weekPlan(d.logs, d.today, g[k], g[k+'Min'], g[k+'Max'], k, c[3]);
+    rows += '<div class="wb"><div class="t"><span class="nm">'+c[1]+'</span><span class="'+(good ? 'good' : bad ? (c[4] === 'reach' ? 'warn' : 'bad') : 'sub')+'">'+txt+'</span></div>'
+      + '<div class="gauge"><i class="fl'+(bad && c[4] !== 'reach' ? ' over' : good ? ' good' : bad ? ' warn' : '')+'" style="width:'+Math.min(100, wb.used / wb.week * 100).toFixed(1)+'%"></i><i class="tg" style="left:'+(wb.elapsed / 7 * 100).toFixed(1)+'%"></i></div>'
+      + '<div class="gl"><span class="sub">'+fmtN(wb.used, u)+' / 週の目標 '+fmtN(wb.week, u)+u+'</span><span class="sub">'+(p ? '今日の目標 '+fmtN(p.target, u)+u+(p.clamp ? '（'+(p.clamp === 'hi' ? '上限' : '下限')+'で止まる）' : '') : '')+'</span></div></div>';
+  });
+  var h = '<h3>今週（月〜昨日）の収支</h3>';
+  if (el <= 0) return h + '<div class="empty">月曜は、まだ収支がありません。</div>';
+  if (!rows) return '';
+  return h + '<div class="hint" style="font-size:11px;color:var(--ink-3);margin:0 0 8px">縦線＝いまの時点で使っていい目安（週の目標 × '+el+'/7）。'+(miss ? '未記録の日は目標どおりとして計算しています。' : '')+'</div>' + rows;
+}
+function weekGridHtml(d, g, days){
+  var h = '<div class="wg"><span></span>' + days.map(function(x){
+    var isT = x.date === d.today;
+    return '<button class="gh'+(x.date === S.date ? ' sel' : '')+'" data-d="'+x.date+'">'+(isT ? '今日' : (+x.date.split('/')[2]))+'<small>'+dowLbl(x.date)+'</small></button>';
+  }).join('');
+  MACRO.forEach(function(c){
+    var k = c[0];
+    h += '<span class="rl">'+(k === 'protein' ? 'たんぱく' : c[1])+'</span>' + days.map(function(x){
+      var isT = x.date === d.today, st = x.logged ? ML.judge(x[k], g[k+'Min'], g[k+'Max'], g[k]) : null;
+      var cls = isT ? 'today' : !x.logged ? 'miss' : (st || 'none');
+      if (isT && st === 'over') cls += ' over';
+      return '<button class="gc '+cls+(x.date === S.date ? ' sel' : '')+'" data-d="'+x.date+'">'+(x.logged ? Math.round(x[k]) : (isT ? '–' : '未'))+'</button>';
+    }).join('');
+  });
+  return h + '</div><div class="lg"><span><i class="ok"></i>目標内</span><span><i class="over"></i>多い</span><span><i class="under"></i>少ない</span><span><i class="dash"></i>今日（途中）</span></div>';
+}
+function renderWeek(){
+  var d = S.data, g = ML.withCarbs(d.goals || {}), days = ML.lastDays(d.logs, d.today, 7), av = ML.average(ML.lastDays(d.logs, ML.fromDays(ML.toDays(d.today) - 1), 7)); // 平均は今日を除く直近7日（計画画面・総合コーチと同じ範囲）
+  if (!av.days && !ML.dayTotal(d.logs, d.today).meals) { $('weekCard').innerHTML = '<h3>直近7日</h3><div class="empty">食事を記録すると、今週の収支と7日間の結果が表示されます。</div>'; return; }
+  var h = weekBalanceHtml(d, g);
+  h += '<h3 style="margin-top:16px">直近7日（マスの色＝目標に対する結果）</h3>' + weekGridHtml(d, g, days);
+  h += '<div class="hint" style="font-size:12px;color:var(--ink-3);margin-top:8px">'+(av.days ? '平均（今日を除く、記録した'+av.days+'日）：'+av.kcal+'kcal・たんぱく質'+av.protein+'g・脂質'+av.fat+'g。' : '平均は前の日の記録がたまると出ます。')+'マスをタップすると、その日の記録を開きます。見積もりは概算なので、細かい差より傾向を見てください。</div>';
+  $('weekCard').innerHTML = h;
+  $('weekCard').onclick = function(e){ var b = e.target.closest('.wg [data-d]'); if (b) { S.date = b.getAttribute('data-d'); renderDay(); renderAdd(); renderList(); renderWeek(); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
+}
+
+/* ---- 入力 ---- */
+function setType(t){
+  S.form.type = t;
+  $('fType').innerHTML = ML.TYPES.map(function(x){ return '<button data-v="'+x+'"'+(x===t?' class="on"':'')+' style="flex:1 0 30%">'+x+'</button>'; }).join('');
+}
+$('fType').addEventListener('click', function(e){ var b = e.target.closest('button'); if (b) setType(b.getAttribute('data-v')); });
+function guessType(date){
+  // 今日はいまの時刻から。過去の日は、まだ記録していない 朝食→昼食→夕食 の順に提案する（後から入れるとき用）
+  if (date === S.data.today) { var h = new Date().getHours(); return h < 10 ? '朝食' : h < 15 ? '昼食' : h < 21 ? '夕食' : '間食'; }
+  var have = {}; S.data.logs.forEach(function(l){ if (l.date === date) have[l.type] = 1; });
+  var t = ['朝食','昼食','夕食'].filter(function(x){ return !have[x]; })[0];
+  return t || '間食';
+}
+function numsKey(){ return ['fKcal','fP','fF','fC'].map(function(i){ return $(i).value; }).join('|'); }
+function markEst(f){ f.estText = $('fText').value.trim(); f.estNums = numsKey(); } // 見積もり（または登録済み品目）の時点の文章と数値
+function openForm(id, lt){
+  var d = S.data, ex = id ? d.logs.filter(function(l){ return l.id === id; })[0] : null;
+  lt = lt || null; // 分析待ち（名前だけ記録）の食事を開くとき
+  S.form = { id: ex ? ex.id : (lt ? lt.id : uid()), laterId: lt ? lt.id : null, edit: !!ex, items: ex ? ex.items : '', note: ex ? ex.note : '', type: ex ? ex.type : (lt ? lt.type : guessType(S.date)), busy: false };
+  $('fTitle').textContent = ex ? '食事を編集' : (lt ? '分析待ちの食事を編集' : '食事を記録');
+  $('fDate').value = toInputDate(ex ? ex.date : (lt ? lt.date : S.date)); $('fDate').max = toInputDate(d.today);
+  $('fTime').value = ex ? ex.time : (lt ? (lt.time || '') : (S.date === d.today ? p2(new Date().getHours())+':'+p2(new Date().getMinutes()) : ''));
+  $('fText').value = ex ? ex.text : (lt ? lt.text : '');
+  $('fLaterRow').style.display = ex ? 'none' : ''; $('fLater').textContent = lt ? '📝 名前を更新して、分析待ちに戻す' : '📝 名前だけ保存（あとでAIが分析）';
+  function set(i, v){ $(i).value = v == null || (v === 0 && !ex) ? '' : v; }
+  set('fKcal', ex && ex.kcal); set('fP', ex && ex.protein); set('fF', ex && ex.fat); set('fC', ex && ex.carbs);
+  setType(S.form.type); markEst(S.form);
+  var box = $('fEstBox');
+  if (ex && ex.items) { box.style.display = ''; box.innerHTML = '<b>前回の見積もり</b><div style="white-space:pre-wrap">'+esc(ex.items)+'</div>'+(ex.note?'<div class="conf">'+esc(ex.note)+'</div>':''); }
+  else { box.style.display = 'none'; box.innerHTML = ''; }
+  $('fEst').textContent = '🤖 文章で見積もる'; $('fPhotoBtn').textContent = '📷 撮影して見積もる'; $('fPhotoBtn').disabled = false; $('fEst').disabled = false;
+  $('fPhotoHint').textContent = '撮るとすぐ見積もります。写真はAIに送るだけで、保存しません。';
+  $('fFoodName').value = ''; $('fFoodGrams').value = ''; renderFoodChips(); renderKnown(false);
+  $('fDel').style.display = (ex || lt) ? '' : 'none'; $('fSave').style.gridColumn = (ex || lt) ? '' : '1 / -1';
+  $('formModal').classList.add('open'); syncOffline();
+  if (!ex) setTimeout(function(){ $('fText').focus(); }, 50);
+}
+function closeForm(){ $('formModal').classList.remove('open'); S.form = null; }
+$('addBtn').onclick = function(){ openForm(null); };
+$('camBtn').onclick = function(){ openForm(null); if (photoOffline()) return; $('fPhoto').click(); }; // 撮影画面を直接開く（1タップ）
+$('picBtn').onclick = function(){ openForm(null); if (photoOffline()) return; $('fPhotoFile').click(); }; // 手持ちの写真（ギャラリー・添付）から選ぶ
+/* ---- 食事の相談 ---- */
+var ASK_SAMPLES = [
+  ['外食・会食', '今日は夜に外食（会食）があります。お酒は飲みません。たくさん食べたいのですが、どうしたらいいですか？'],
+  ['同窓会（中華）', '今日は同窓会で中華料理のお店に行きます。お酒は飲みません。たくさん食べたいのですが、どうしたらいいですか？'],
+  ['食べすぎた後', '昼に食べすぎてしまいました。夜と明日はどう調整したらいいですか？'],
+  ['夜食・間食', '夜に何か食べたくなっています。いまの状況で、食べていいもの・避けたほうがいいものを教えてください。']
+];
+$('aChips').innerHTML = ASK_SAMPLES.map(function(x, i){ return '<button data-i="'+i+'">'+x[0]+'</button>'; }).join('');
+$('aChips').onclick = function(e){ var b = e.target.closest('button'); if (b) { $('aText').value = ASK_SAMPLES[+b.getAttribute('data-i')][1]; $('aText').focus(); } };
+$('askBtn').onclick = function(){ $('askModal').classList.add('open'); };
+$('aClose').onclick = function(){ $('askModal').classList.remove('open'); };
+var askBusy = false;
+$('aGo').onclick = function(){
+  var q = $('aText').value.trim(), d = S.data;
+  if (askBusy) return;
+  if (q.length < 4) { toast('相談したい内容を入力してください', true); return; }
+  askBusy = true; $('aGo').disabled = true; $('aGo').textContent = '考え中…（数秒かかります）';
+  var g = ML.withCarbs(d.goals || {}), tg = dayTargets(d, g, d.today) || {}, t = ML.dayTotal(d.logs, d.today);
+  KT.call('mealAsk', { question: q, ctx: { targets: tg, totals: { kcal: t.kcal, protein: t.protein, fat: t.fat, carbs: t.carbs } } }).then(function(r){
+    $('aOut').innerHTML = '<div class="adv bad"><b>'+esc(r.summary)+'</b>'
+      + r.sections.map(function(s){ return '<p style="margin-top:8px"><b style="display:inline">'+esc(s.title)+'</b></p><ul style="margin:2px 0 0;padding-left:18px">'+s.points.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul>'; }).join('')
+      + (r.estimate ? '<p style="margin-top:8px">想定の目安：'+esc(r.estimate)+'</p>' : '')
+      + '<small>AIの回答です。数値は概算なので、傾向をつかむ目安にしてください。食べたあとは「食事を記録」から入れると、翌日の目標に反映されます。</small></div>';
+  }, function(e){
+    if (healStaleCache(e)) { toast('画面を更新します…'); return; }
+    toast(netDown(e) ? 'オフラインのため相談できません' : (/^不明な操作/.test(e.message) ? e.message+'（アプリ側の更新が必要です。Apps Scriptの再デプロイ後に開き直してください）' : e.message), true);
+  }).then(function(){ askBusy = false; $('aGo').disabled = false; $('aGo').textContent = '🤖 もう一度相談する'; });
+};
+$('fClose').onclick = closeForm;
+function showEst(f, r){
+  renderKnown(false);
+  $('fKcal').value = r.total.kcal; $('fP').value = r.total.protein; $('fF').value = r.total.fat; $('fC').value = r.total.carbs;
+  f.items = r.items.map(function(it){ return it.line; }).join('\n'); f.note = '確からしさ：'+r.confidence+(r.note?'　'+r.note:''); markEst(f);
+  var box = $('fEstBox'); box.style.display = '';
+  box.innerHTML = r.items.map(function(it){ return '<div class="li"><span>'+esc(it.name)+(it.amount?'<small style="color:var(--ink-3)">（'+esc(it.amount)+'）</small>':'')+'</span><span class="num">'+it.kcal+'kcal　P'+it.protein+' F'+it.fat+' C'+it.carbs+'</span></div>'; }).join('')
+    + '<div class="li" style="border-top:1px solid var(--line,#ddd);margin-top:4px;padding-top:6px;font-weight:700"><span>合計</span><span class="num">'+r.total.kcal+'kcal　たんぱく質 '+r.total.protein+'g　脂質 '+r.total.fat+'g　炭水化物 '+r.total.carbs+'g</span></div>'
+    + '<div class="conf">確からしさ：<b>'+esc(r.confidence)+'</b>'+(r.note?'　'+esc(r.note):'')+'　下の数値は直せます。</div>'
+    + '<div id="fQBox"></div>';
+}
+function errToast(e){
+  if (healStaleCache(e)) { toast('画面を更新します…'); return; }
+  if (e.timeout || e.server) { toast(e.message+'。少し待ってもう一度押してください（数値を直接入れて保存もできます）', true); return; }
+  toast(netDown(e) ? 'オフラインのため見積もれません。「名前だけ保存」で、あとでAIに分析してもらえます' : (/^不明な操作/.test(e.message) ? e.message+'（画面が古いようです。アプリを閉じて開き直してください）' : e.message), true);
+}
+$('fEst').onclick = function(){
+  var f = S.form, text = $('fText').value.trim();
+  if (!f || f.busy) return;
+  if (text.length < 2) { toast('食べたものを入力してください', true); return; }
+  if (isOffline() && !f.edit) { saveAsLater('offline'); return; } // 通信できないので、見積もらずに名前だけ保存
+  f.busy = true; $('fEst').disabled = true; $('fEst').textContent = '見積もり中…（数秒かかります）';
+  KT.call('mealEstimate', { text: text, type: f.type }).then(function(r){
+    if (S.form !== f) return;
+    showEst(f, r);
+    toast('見積もりました。内容を確認して保存してください');
+  }, function(e){ if (netDown(e) && S.form === f && !f.edit) { saveAsLater('offline'); return; } errToast(e); }).then(function(){ f.busy = false; $('fEst').disabled = false; $('fEst').textContent = '🤖 もう一度見積もる'; });
+};
+
+/* ---- 写真で見積もる：撮影 → 縮小（端末側） → すぐ送信。確信度が低いときだけ質問 → 答えると見積もり直す。写真は保存しない ---- */
+var PHOTO_MAX = 896, PHOTO_Q = 0.72;
+function shrinkPhoto(file){
+  // 長辺PHOTO_MAXに縮小してJPEG化（スマホの数MBの写真を、数十〜百数十KBにして送信を速くする）
+  function draw(src, w, h){
+    var k = Math.min(1, PHOTO_MAX / Math.max(w, h)), cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
+    var c = document.createElement('canvas'); c.width = cw; c.height = ch;
+    c.getContext('2d').drawImage(src, 0, 0, cw, ch);
+    return c.toDataURL('image/jpeg', PHOTO_Q).split(',')[1];
+  }
+  if (window.createImageBitmap) {
+    return createImageBitmap(file, { imageOrientation: 'from-image' }).then(function(b){ var d = draw(b, b.width, b.height); if (b.close) b.close(); return d; });
+  }
+  return new Promise(function(res, rej){
+    var u = URL.createObjectURL(file), im = new Image();
+    im.onload = function(){ try { res(draw(im, im.naturalWidth, im.naturalHeight)); } catch (e) { rej(e); } URL.revokeObjectURL(u); };
+    im.onerror = function(){ URL.revokeObjectURL(u); rej(new Error('写真を読み込めませんでした')); };
+    im.src = u;
+  });
+}
+function photoRun(f){
+  if (f.busy) return;
+  f.busy = true; $('fPhotoBtn').disabled = true; $('fEst').disabled = true;
+  var t0 = Date.now(), btn = $('fPhotoBtn'), tm = setInterval(function(){ btn.textContent = '見積もり中… '+Math.round((Date.now()-t0)/1000)+'秒'; }, 500);
+  btn.textContent = '見積もり中… 0秒';
+  KT.call('mealPhotoEstimate', { image: { mime: 'image/jpeg', data: f.photo }, type: f.type, text: $('fText').value.trim(), qa: f.qa || [] }).then(function(r){
+    if (S.form !== f) return;
+    showEst(f, r);
+    if (!$('fText').value.trim()) $('fText').value = r.items.map(function(it){ return it.name+(it.amount?'（'+it.amount+'）':''); }).join('、').slice(0, 300);
+    renderQuestions(f, r.questions || []);
+    var sec = Math.round((Date.now()-t0)/100)/10;
+    $('fPhotoHint').textContent = '見積もりました（'+sec+'秒）。'+((r.questions||[]).length ? '下の質問に答えると、見積もりが正確になります。' : '内容を確認して保存してください。');
+  }, errToast).then(function(){ clearInterval(tm); f.busy = false; btn.disabled = false; $('fEst').disabled = false; btn.textContent = '📷 撮り直す'; });
+}
+function renderQuestions(f, qs){
+  var box = $('fQBox'); if (!box) return;
+  f.pending = qs.map(function(q){ return { q: q.question, a: null }; });
+  if (!qs.length) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="conf" style="margin-top:8px"><b>確かめたいこと（タップで答える）</b></div>' + qs.map(function(q, i){
+    return '<div style="margin:8px 0 2px;font-size:13px">'+esc(q.question)+'</div><div class="chips" data-q="'+i+'">'+q.options.map(function(o, j){ return '<button type="button" data-o="'+j+'">'+esc(o)+'</button>'; }).join('')+'</div>';
+  }).join('') + '<div class="hint" style="margin-top:6px">全部答えると自動で見積もり直します。答えずに、このまま数値を直して保存してもOKです。</div>';
+  box.onclick = function(ev){
+    var b = ev.target.closest('button[data-o]'); if (!b || f.busy) return;
+    var grp = b.parentNode, qi = +grp.getAttribute('data-q');
+    f.pending[qi].a = qs[qi].options[+b.getAttribute('data-o')];
+    Array.prototype.forEach.call(grp.children, function(x){ x.classList.toggle('on', x === b); });
+    if (f.pending.every(function(p){ return p.a; })) { f.qa = (f.qa || []).concat(f.pending); photoRun(f); }
+  };
+}
+$('fPhotoBtn').onclick = function(){ if (S.form && !S.form.busy && !photoOffline()) $('fPhoto').click(); };
+$('fPickBtn').onclick = function(){ if (S.form && !S.form.busy && !photoOffline()) $('fPhotoFile').click(); };
+$('fPhoto').onchange = $('fPhotoFile').onchange = function(){
+  var file = this.files && this.files[0], f = S.form; this.value = '';
+  if (!file || !f) return;
+  f.qa = []; f.photo = null;
+  $('fPhotoBtn').textContent = '写真を準備中…';
+  shrinkPhoto(file).then(function(b64){ if (S.form !== f) return; f.photo = b64; photoRun(f); }, function(){ $('fPhotoBtn').textContent = '📷 撮影して見積もる'; toast('写真を読み込めませんでした。もう一度撮影してください', true); });
+};
+function num(i){ var s = $(i).value.trim(); return s === '' ? 0 : Number(s); }
+$('fSave').onclick = function(){
+  var f = S.form; if (!f) return;
+  var e = { id: f.id, date: fromInputDate($('fDate').value), time: $('fTime').value, type: f.type, text: $('fText').value.trim(), kcal: num('fKcal'), protein: num('fP'), fat: num('fF'), carbs: num('fC'), items: f.items || '', note: f.note || '' };
+  if (!e.date) { toast('日付を入力してください', true); return; }
+  if (!e.text && !e.kcal) { toast('食べたものかカロリーを入力してください', true); return; }
+  var noNums = !e.kcal && !e.protein && !e.fat && !e.carbs;
+  // 見積もったあとで文章だけ書き足した（数値は触っていない）まま保存すると、数値が前のままになるので、見積もり直しを勧める
+  if (e.text && !noNums && !isOffline() && f.estText != null && e.text !== f.estText && numsKey() === f.estNums) {
+    if (confirm('食べたものの内容が変わっていますが、数値は前の見積もりのままです。\n\nOK＝AIで見積もり直す（確認してから保存）\nキャンセル＝数値はそのまま保存')) { $('fEst').onclick(); return; }
+  }
+  if (e.text && noNums && !f.edit && (isOffline() || f.laterId)) { saveAsLater(f.laterId && !isOffline() ? 'keep' : 'offline'); return; } // オフライン（または分析待ちのまま）なら、確認なしで名前だけ保存
+  if (e.text && !e.kcal && !f.edit) { if (!confirm('カロリーが未入力です。AIで見積もらずに保存しますか？')) return; }
+  var chk = [['kcal','カロリー',6000],['protein','たんぱく質',500],['fat','脂質',500],['carbs','炭水化物',1000]];
+  for (var i = 0; i < chk.length; i++) { var x = e[chk[i][0]]; if (isNaN(x) || x < 0 || x > chk[i][2]) { toast(chk[i][1]+'は0〜'+chk[i][2]+'で入力してください', true); return; } }
+  var lid = f.laterId;
+  KT.call('mealSave', e).then(function(r){
+    S.data = r; S.date = e.date;
+    if (lid) { S.later = (S.later || []).filter(function(x){ return x.id !== lid; }); KT.call('mealLaterDel', lid); } // 分析待ちから通常の記録になった
+    closeForm(); render(); toast('保存しました');
+  }, function(er){ if (healStaleCache(er)) return; toast(er.message, true); });
+};
+// 名前だけ保存（分析待ち）。mode：false＝ボタン／'offline'＝オフラインのため自動／'keep'＝分析待ちの食事を、数値なしのまま更新
+function saveAsLater(mode){
+  var f = S.form; if (!f) return;
+  var text = $('fText').value.trim(), date = fromInputDate($('fDate').value);
+  if (text.length < 2) { toast('食べたものを入力してください', true); return; }
+  if (!date) { toast('日付を入力してください', true); return; }
+  if (date > S.data.today) { toast('未来の日付は記録できません', true); return; }
+  KT.call('mealLaterSave', { id: f.id, date: date, time: $('fTime').value, type: f.type, text: text.slice(0, 600), at: Date.now() }).then(function(a){
+    S.later = a; S.date = date; closeForm(); render();
+    toast(mode === 'offline' ? 'オフラインなので、名前だけ保存しました。オンラインのときに「まとめてAI分析」を押してください'
+        : mode === 'keep' ? '分析待ちのまま保存しました'
+        : '名前だけ保存しました。オンラインのときに「まとめてAI分析」を押してください');
+  }, function(er){ toast(er.message, true); });
+}
+$('fLater').onclick = function(){ saveAsLater(false); };
+$('fDel').onclick = function(){
+  var f = S.form; if (!f) return;
+  if (f.laterId && !f.edit) {
+    if (!confirm('この分析待ちの食事を削除しますか？')) return;
+    KT.call('mealLaterDel', f.laterId).then(function(a){ S.later = a; closeForm(); render(); toast('削除しました'); }, function(er){ toast(er.message, true); });
+    return;
+  }
+  if (!confirm('この食事の記録を削除しますか？')) return;
+  KT.call('mealDelete', f.id).then(function(r){ S.data = r; closeForm(); render(); toast('削除しました'); }, function(er){ toast(er.message, true); });
+};
+
+/* ---- 覚えた品目 ---- */
+function foods(){ return (S.data && S.data.foods) || []; }
+function renderFoodChips(){
+  var F = foods(), box = $('fFoodsBox');
+  box.style.display = F.length ? '' : 'none';
+  $('fFoods').innerHTML = F.map(function(x){ return '<button type="button" data-id="'+esc(x.id)+'">'+esc(x.name)+'</button>'; }).join('');
+}
+/* 「食べたもの」の【品目】を読み取り、登録値の合計を出す。全部が覚えた品目なら、AIを使わずにその場で数値を入れる（オフラインでも可）。
+ * fill＝true のときだけ数値欄を書き換える（文章を打っている途中に、AIの見積もり結果を消さないため） */
+function renderKnown(fill){
+  var f = S.form, box = $('fKnownBox'); if (!f) return;
+  var p = ML.parseFoods($('fText').value, foods());
+  var ng = p.noGrams && p.noGrams.length ? '<div class="conf" style="color:var(--warn)">⚠ 【'+esc(p.noGrams.join('】【'))+'】は「1回分g」が未登録なので、グラムから計算できません。下の「覚えた品目の管理」で1回分gを入れるか、×2 のように倍率で書いてください（このままだとAIの見積もりに回します）。</div>' : '';
+  if (!p.known.length) { box.style.display = ng ? '' : 'none'; box.innerHTML = ng; return; }
+  var r = ML.mergeKnown(p, null);
+  box.style.display = '';
+  box.innerHTML = r.items.map(function(it){ return '<div class="li"><span>【'+esc(it.name)+'】<small style="color:var(--ink-3)">（'+esc(it.amount)+'）</small></span><span class="num">'+it.kcal+'kcal　P'+it.protein+' F'+it.fat+' C'+it.carbs+'</span></div>'; }).join('')
+    + '<div class="li" style="font-weight:700"><span>覚えた品目の合計</span><span class="num">'+r.total.kcal+'kcal　P'+r.total.protein+' F'+r.total.fat+' C'+r.total.carbs+'</span></div>'
+    + ng + (p.free.length ? '<div class="conf">【】以外（'+esc(p.free.join('、').slice(0, 60))+'）は「🤖 文章で見積もる」で足されます。</div>' : '<div class="conf">すべて覚えた品目なので、この数値で保存できます（AIは使いません）。</div>');
+  if (fill && p.allKnown) {
+    $('fKcal').value = r.total.kcal; $('fP').value = r.total.protein; $('fF').value = r.total.fat; $('fC').value = r.total.carbs;
+    f.items = r.items.map(function(it){ return it.line; }).join('\n'); f.note = '覚えた品目の合計'; markEst(f);
+    $('fEstBox').style.display = 'none';
+  }
+}
+$('fFoods').addEventListener('click', function(e){
+  var b = e.target.closest('button'); if (!b || !S.form) return;
+  var x = foods().filter(function(y){ return y.id === b.getAttribute('data-id'); })[0]; if (!x) return;
+  var t = $('fText'); t.value = ML.appendFood(t.value, x.name).slice(0, 600);
+  renderKnown(true);
+  b.classList.add('on'); setTimeout(function(){ b.classList.remove('on'); }, 250);
+});
+$('fText').addEventListener('input', function(){ renderKnown(true); });
+var MR = null;
+function mrCalc(){
+  var r = ML.marinade($('mrMeat').value, $('mrTarget').value, $('mrBrine').value), out = $('mrOut');
+  MR = r; $('mrAdd').style.display = r ? '' : 'none';
+  if (!r) { out.textContent = Number($('mrBrine').value) <= Number($('mrTarget').value) ? '液の塩分より低い値を、全体の塩分に入れてください。' : '肉の重さを入れると、使う液の量が出ます。'; return; }
+  out.innerHTML = '<div class="li"><span>マリネ液</span><b>'+r.liquidG+'g（約'+r.liquidMl+'ml）</b></div><div class="li"><span>入る塩の量</span><b>約'+r.saltG+'g</b></div><div class="li"><span>合計の重さ</span><b>'+r.totalG+'g</b></div>';
+}
+['mrMeat','mrTarget','mrBrine'].forEach(function(id){ $(id).addEventListener('input', mrCalc); });
+$('mrAdd').onclick = function(){
+  if (!MR) return;
+  var line = 'マリネ：肉'+$('mrMeat').value+'g＋マリネ液'+MR.liquidG+'g（約'+MR.liquidMl+'ml）・塩分約'+MR.saltG+'g（全体'+$('mrTarget').value+'%）';
+  var t = $('fText'); t.value = (t.value.trim() ? t.value.trim()+'\n' : '') + line; toast('追記しました');
+};
+$('fFoodSave').onclick = function(){
+  var f = S.form; if (!f) return;
+  var name = $('fFoodName').value.trim();
+  if (!name) { toast('品目の名前を入力してください', true); return; }
+  var kcal = num('fKcal');
+  if (!kcal) { toast('先にAIで見積もるか、カロリーなどを入力してください', true); return; }
+  function back(v){ return Math.round(v * 1000) / 1000; }
+  var same = foods().filter(function(x){ return x.name === name; })[0];
+  if (same && !confirm('「'+name+'」はすでに登録されています。上書きしますか？')) return;
+  var food = { id: same ? same.id : undefined, name: name, text: $('fText').value.trim(),
+    kcal: back(kcal), grams: Number($('fFoodGrams').value) > 0 ? Number($('fFoodGrams').value) : '', protein: back(num('fP')), fat: back(num('fF')), carbs: back(num('fC')), items: f.items || '' };
+  KT.call('mealSaveFood', food).then(function(r){ S.data = r; renderFoodChips(); toast('「'+name+'」を覚えました'); }, function(er){ if (healStaleCache(er)) return; toast(er.message, true); });
+};
+function renderFoodMgr(){
+  var F = foods();
+  $('foList').innerHTML = F.length ? F.map(function(x){
+    var gAuto = !(x.grams > 0) && ML.foodGrams(x) > 0;
+    return '<div class="li"><span class="t">'+esc(x.name)+'<small>'+x.kcal+'kcal・P'+x.protein+' F'+x.fat+' C'+x.carbs+(x.text?'　'+esc(x.text.slice(0,40)):'')+'</small></span>'
+      + '<input type="number" class="fg" data-fg="'+esc(x.id)+'" inputmode="decimal" min="0" max="5000" step="0.1" value="'+(x.grams>0?x.grams:'')+'" placeholder="'+(gAuto?ML.foodGrams(x)+'(名前)':'1回分g')+'" title="1回分の重さ（g）" style="width:78px;margin-right:6px">'
+      + '<button class="btn small danger" data-fd="'+esc(x.id)+'">削除</button></div>';
+  }).join('') : '<div class="empty">まだ品目がありません。</div>';
+}
+$('foodsBtn').onclick = function(){ renderFoodMgr(); $('foodsModal').classList.add('open'); };
+// 1回分g をその場で直す（他の数値はそのまま上書き保存）
+$('foList').addEventListener('change', function(e){
+  var inp = e.target.closest('input[data-fg]'); if (!inp) return;
+  var x = foods().filter(function(y){ return y.id === inp.getAttribute('data-fg'); })[0]; if (!x) return;
+  var g = inp.value.trim() === '' ? '' : Number(inp.value);
+  if (g !== '' && (isNaN(g) || g <= 0 || g > 5000)) { toast('1回分gは0より大きく5000以下で入力してください', true); return; }
+  var food = { id: x.id, name: x.name, text: x.text || '', kcal: x.kcal, protein: x.protein, fat: x.fat, carbs: x.carbs, items: x.items || '', grams: g };
+  KT.call('mealSaveFood', food).then(function(r){ S.data = r; renderFoodMgr(); renderFoodChips(); toast('「'+x.name+'」の1回分を'+(g === '' ? '未設定に' : g+'gに')+'しました'); }, function(er){ toast(er.message, true); });
+});
+$('foClose').onclick = function(){ $('foodsModal').classList.remove('open'); };
+$('foList').addEventListener('click', function(e){
+  var b = e.target.closest('[data-fd]'); if (!b) return;
+  var x = foods().filter(function(y){ return y.id === b.getAttribute('data-fd'); })[0];
+  if (!confirm('品目「'+(x?x.name:'')+'」を削除しますか？（過去の食事の記録は変わりません）')) return;
+  KT.call('mealDeleteFood', b.getAttribute('data-fd')).then(function(r){ S.data = r; renderFoodMgr(); toast('削除しました'); }, function(er){ toast(er.message, true); });
+});
+
+/* ---- 目標 ---- */
+var GIDS = ['gKcalMin','gKcal','gKcalMax','gPMin','gP','gPMax','gFMin','gF','gFMax'];
+function gAutoView(){
+  var on = $('gAuto').checked, sg = S.data.suggest;
+  GIDS.forEach(function(id){ $(id).disabled = on; });
+  $('gFill').style.display = (!on && S.data.autoPreview) ? '' : 'none';
+  var g = S.data.goals || {};
+  $('gHint').innerHTML = on
+    ? esc(g.autoInfo || '体組成の記録とマスタープランから、保存しなくても毎日自動で計算されます。')+'<br>数値を自分で決めたいときは、チェックを外して入力し、保存してください。'
+    : (S.data.autoPreview ? '自動で計算するなら：'+esc(S.data.autoPreview.summary)+'「自動の値を入れる」で入力欄に入れてから直せます。下限＝これ以上は摂りたい線、上限＝これ以上は摂りすぎの線。0または空欄＝設定なし。'
+      : '体組成を記録すると、目安が表示されます。下限＝これ以上は摂りたい線、上限＝これ以上は摂りすぎの線。0または空欄＝設定なし。');
+}
+$('goalBtn').onclick = function(){
+  var g = S.data.goals || {};
+  $('gKcal').value = g.kcal || ''; $('gP').value = g.protein || ''; $('gF').value = g.fat || '';
+  $('gKcalMin').value = g.kcalMin || ''; $('gKcalMax').value = g.kcalMax || ''; $('gPMin').value = g.proteinMin || ''; $('gPMax').value = g.proteinMax || ''; $('gFMin').value = g.fatMin || ''; $('gFMax').value = g.fatMax || '';
+  $('gAuto').checked = g.auto === true;
+  gAutoView();
+  $('goalModal').classList.add('open');
+};
+$('gAuto').onchange = gAutoView;
+$('gFill').onclick = function(){
+  // 自動計算と同じ値（体組成＋マスタープラン）を入力欄に入れる。手で少し変えたいときの出発点
+  var ap = S.data.autoPreview && S.data.autoPreview.goals; if (!ap) return;
+  [['gKcal','kcal'],['gKcalMin','kcalMin'],['gKcalMax','kcalMax'],['gP','protein'],['gPMin','proteinMin'],['gPMax','proteinMax'],['gF','fat'],['gFMin','fatMin'],['gFMax','fatMax']].forEach(function(x){ if (ap[x[1]]) $(x[0]).value = ap[x[1]]; });
+};
+$('gClose').onclick = $('gCancel').onclick = function(){ $('goalModal').classList.remove('open'); };
+$('gSave').onclick = function(){
+  if ($('gAuto').checked) {
+    KT.call('mealSetGoals', { auto: true }).then(function(r){ S.data = r; $('goalModal').classList.remove('open'); render(); toast('自動に切り替えました'); }, function(er){ toast(er.message, true); });
+    return;
+  }
+  var g = { kcal: num('gKcal'), protein: num('gP'), fat: num('gF'), kcalMin: num('gKcalMin'), kcalMax: num('gKcalMax'), proteinMin: num('gPMin'), proteinMax: num('gPMax'), fatMin: num('gFMin'), fatMax: num('gFMax'), auto: false };
+  if (Object.keys(g).some(function(k){ return k !== 'auto' && (isNaN(g[k]) || g[k] < 0); })) { toast('0以上の数字で入力してください', true); return; }
+  var bad = [['カロリー','kcal'],['たんぱく質','protein'],['脂質','fat']].filter(function(k){ var lo = g[k[1]+'Min'], t = g[k[1]], hi = g[k[1]+'Max']; return (lo && hi && lo > hi) || (lo && t && lo > t) || (hi && t && t > hi); });
+  if (bad.length) { toast(bad[0][0]+'は「下限 ≤ 目安 ≤ 上限」になるように入れてください', true); return; }
+  KT.call('mealSetGoals', g).then(function(r){ S.data = r; $('goalModal').classList.remove('open'); render(); toast('目標を保存しました'); }, function(er){ toast(er.message, true); });
+};
+
+/* ---- 同期表示・起動 ---- */
+KT.onStatus(function(st){
+  var c = $('syncChip'); if (!c) return;
+  var cls = 'syncchip', txt;
+  if (st.failed) { cls += ' err'; txt = '送信失敗 '+st.failed; }
+  else if (st.syncing) { cls += ' pend'; txt = '送信中…'; }
+  else if (st.pending) { cls += st.online ? ' pend' : ' off'; txt = (st.online ? '未送信 ' : 'オフライン・未送信 ')+st.pending; }
+  else if (!st.online) { cls += ' off'; txt = 'オフライン'; }
+  else if (st.error) { cls += ' err'; txt = '同期エラー'; }
+  else { var t = st.syncedAt ? new Date(st.syncedAt) : null; txt = t ? '同期済 '+t.getHours()+':'+p2(t.getMinutes()) : '同期'; }
+  c.className = cls; c.querySelector('span').textContent = txt;
+  c.title = st.error ? st.error.message : '';
+});
+$('syncChip').addEventListener('click', function(){
+  var fl = KT.failed();
+  if (fl.length) {
+    if (confirm('送信できなかった操作が '+fl.length+' 件あります。\n\n最初のエラー：'+(fl[0].error||'')+'\n\nOK＝もう一度送る ／ キャンセル＝そのまま')) KT.retryFailed();
+    return;
+  }
+  KT.sync().then(function(){ return KT.call('mealInit'); }).then(function(r){ S.data = r; S.loadErr = null; render(); toast('同期しました'); }, function(e){
+    toast(e.offline ? 'オフラインです。つながったら自動で送信します' : '同期できませんでした：'+e.message, !e.offline);
+  });
+});
+KT.onUpdate(function(){ KT.call('mealCached').then(function(r){ if (r) { S.data = r; render(); } }); });
+
+function showSetup(msg){
+  $('app').innerHTML = '<div class="setup card"><h3 style="margin-top:0">アプリ版の設定が必要です</h3>'+(msg?'<p style="color:var(--danger)">'+esc(msg)+'</p>':'')
+    + '<p>先に筋トレ記録の画面で設定を済ませてください。</p><p><a class="navlink" href="index.html">筋トレ記録を開く</a></p></div>';
+}
+function healStaleCache(e){
+  if (!e || !/^不明な操作：meal(Init|Cached|Save|Delete|SetGoals|Estimate|SaveFood|DeleteFood)$/.test(e.message)) return false;
+  try { if (sessionStorage.getItem('kt_heal_meal')) return false; sessionStorage.setItem('kt_heal_meal', '1'); } catch (x) { return false; }
+  var done = function(){ location.reload(); };
+  if (window.caches && caches.keys) caches.keys().then(function(ks){ return Promise.all(ks.map(function(k){ return caches.delete(k); })); }).then(done, done);
+  else done();
+  return true;
+}
+function init(){
+  if (!KT.configured()) { showSetup(); return; }
+  KT.call('mealLaterGet').then(function(a){ S.later = a; if (S.data) render(); });
+  KT.call('mealCached').then(function(r){ if (r) { S.data = r; render(); } }, function(e){ healStaleCache(e); });
+  KT.call('mealInit').then(function(r){ S.data = r; S.loadErr = null; render(); }, function(e){
+    if (healStaleCache(e)) return;
+    if (e.auth) { KT.clearConfig(); showSetup('合言葉が一致しません。設定をやり直してください。'); return; }
+    var hint = /^不明な操作：mealGet$/.test(e.message) ? '（サーバー側の更新が必要です：gas/README.md の「食事の導入手順」を実行してください）' : (/^不明な操作/.test(e.message) ? '（アプリの画面ファイルが古いままです。アプリを閉じて開き直してください）' : '');
+    S.loadErr = '読み込みに失敗しました：' + e.message + hint;
+    if (!S.data) S.data = { today: KT.today(), logs: [], goals: { kcal: 0, protein: 0, fat: 0, kcalMin: 0, kcalMax: 0, proteinMin: 0, proteinMax: 0, fatMin: 0, fatMax: 0 }, suggest: null };
+    render();
+  });
+}
+init();
+</script>
+</body>
+</html>

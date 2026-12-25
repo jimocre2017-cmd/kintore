@@ -36,6 +36,8 @@ function morningBuildNow_() {
 
 /** 毎朝のトリガーから呼ぶ：今日の提案を「朝の提案」シートに記録（同じ日は上書き） */
 function morningRun() {
+  var upd = typeof updDispatch_ === 'function' ? updDispatch_('morningRun', arguments) : null; // 渡した先では、配布センターから届いた版で動く（Updater.gs）
+  if (upd) return upd.value;
   var b = morningBuildNow_();
   if (!b) return;
   var ss = ss_(), sh = ss.getSheetByName(MORN_SH);
